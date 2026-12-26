@@ -20,7 +20,7 @@ const SURF = {
   floorM: { t: 'floor_marble', s: 2.4, r: .1 }, floorB: { t: 'floor_marble', s: 2.4, r: .13 }, lobbyfloor: { t: 'lobby_marble', s: 2.4, r: .12 },
   balctile: { t: 'slate', n: 1, s: 1.8, r: .6 }, tileU: { t: 'slate', n: 1, s: 1.8, r: .5 }, bathfloor: { t: 'slate', n: 1, s: 1.8, r: .38 }, bathwall: { t: 'bath_marble', s: 2.4, r: .14 },
   lobbywall: { t: 'lobby_marble', s: 2.4, r: .28 }, ext: { t: 'stucco', n: 1, s: 2, r: .92 }, paint: { n: 'plaster', ns: .12, s: 2, r: .93 }, accent: { n: 'plaster', ns: .16, s: 2, r: .9 }, ceil: { r: .97 }, skirt: { r: .35 },
-  wood: { t: 'walnut', n: 1, s: 1.1, r: .42 }, woodD: { t: 'rosewood', s: 1.1, r: .38 }, accentwood: { t: 'oak', n: 1, s: 1.1, r: .5 }, door: { t: 'walnut', n: 1, s: 1.1, r: .4 }, doormain: { t: 'rosewood', s: 1.1, r: .32 },
+  wood: { t: 'walnut', n: 1, s: 1.1, r: .42 }, woodD: { t: 'rosewood', s: 1.1, r: .38 }, accentwood: { t: 'oak', n: 1, s: 1.1, r: .5 }, door: { t: 'walnut', n: 1, s: 1.1, r: .52 }, doormain: { t: 'rosewood', s: 1.1, r: .62 },
   lam: { r: .3 }, lam2: { r: .38 }, quartz: { t: 'quartz', s: 1, r: .16 }, granite: { t: 'granite', s: .8, r: .12 }, dado: { t: 'whitetile', n: 1, s: 1.2, r: .16 },
   steel: { r: .32, m: 1 }, chrome: { r: .08, m: 1 }, brass: { r: .26, m: 1 }, black: { r: .42 }, blackglass: { r: .05 }, hob: { r: .06 }, screen: { r: .1 }, mirror: { r: .0, m: 1 }, frame: { r: .42, m: .4 }, rail: { r: .4, m: .3 },
   ceramic: { r: .08 }, white: { r: .5 }, trim: { r: .4 }, drape: { t: 'linen', n: 1, s: .5, r: .95, ds: 1 }, sheer: { r: .95, ds: 1, o: .62 }, orange: { r: .5 }, book1: { r: .8 }, book2: { r: .8 }, book3: { r: .8 }, book4: { r: .8 },
@@ -30,7 +30,7 @@ const SURF = {
 // style = overrides on colour (linear albedo) and texture
 const NONE = { c: {}, t: {} };
 export const STYLES = {
-  warm: { name: 'Warm contemporary', c: {}, t: {} },
+  warm: { name: 'Warm contemporary', c: { woodD: [.17, .105, .066], doormain: [.17, .10, .062] }, t: { woodD: 'walnut', doormain: 'walnut' } },
   indian: {
     name: 'Modern Indian', c: { accent: [.42, .15, .07], accentwood: [.24, .1, .045], wood: [.21, .09, .045], woodD: [.12, .045, .025], door: [.24, .1, .05], doormain: [.17, .06, .03], drape: [.52, .3, .08], lam: [.74, .66, .52], lam2: [.09, .17, .14], floorM: [.74, .66, .54], floorB: [.70, .62, .50], paint: [.82, .77, .67] },
     t: { accentwood: 'rosewood', wood: 'rosewood', door: 'rosewood' }, f: { B07B4MF6P2: [1.0, .82, .62], B07DBFQV23: [1, .8, .62] },
@@ -188,8 +188,8 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
   glazing() {
     const D = this.D, W = {}, add = (room, x0, z0, x1, z1, y0, y1) => (W[room] ??= []).push([x0, z0, x1, z1, y0, y1]); const F = {};
     for (const o of D.open) {
-      if (!['window', 'slider', 'vent', 'glazing'].includes(o.kind) && !(o.kind === 'gap' && (o.exit || o.z0 > .5))) continue; const c = (o.p[0] + o.p[1]) / 2, x = o.ax === 'x', b = o.kind === 'slider' ? (o.a + o.b) / 2 : o.b;
-      if (o.kind !== 'gap') add(o.room, x ? o.a : c, x ? c : o.a, x ? b : c, x ? c : b, o.z0, o.z1); this.windows.push(new THREE.Box3(vec(x ? o.a : c, o.z0, x ? c : o.a), vec(x ? o.b : c, o.z1, x ? c : o.b)));
+      if (!['window', 'slider', 'vent', 'glazing'].includes(o.kind) && !(o.kind === 'gap' && (o.exit || o.z0 > .5))) continue; const c = (o.p[0] + o.p[1]) / 2, x = o.ax === 'x', m = (o.a + o.b) / 2, sl = o.kind === 'slider', a = sl && o.flip ? m : o.a, b = sl && !o.flip ? m : o.b;
+      if (o.kind !== 'gap') add(o.room, x ? a : c, x ? c : a, x ? b : c, x ? c : b, o.z0, o.z1); this.windows.push(new THREE.Box3(vec(x ? o.a : c, o.z0, x ? c : o.a), vec(x ? o.b : c, o.z1, x ? c : o.b)));
     }
     for (const q of D.glass) { const x = q[2] - q[0] > q[3] - q[1], c = x ? (q[1] + q[3]) / 2 : (q[0] + q[2]) / 2; (F[q[6]] ??= []).push(x ? [q[0], c, q[2], c, q[4], q[5]] : [c, q[1], c, q[3], q[4], q[5]]); }
     const make = (list, room, o) => {
