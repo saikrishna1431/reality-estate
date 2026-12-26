@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-packed="1">
+<head>
+<meta charset="utf-8">
+<title>Gated community 3D walkthrough</title>
+<meta name="description" content="Walk through furnished homes, clubhouses and gardens in your browser. An independent demo, not connected with the developer.">
+<meta property="og:title" content="Gated community 3D walkthrough">
+<meta property="og:description" content="Walk through furnished homes, clubhouses and gardens in your browser. An independent demo, not connected with the developer.">
+<link rel="icon" href="data:,">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view. Click or tap the floor to walk, drag to look around."></canvas>
+
+<section id="start" aria-labelledby="h">
+  <svg id="plan" aria-hidden="true"></svg>
+  <div class="intro">
+    <p class="tag">Tower 6, unit 7. Plan on page 98 of the brochure</p>
+    <h1 id="h">Type K, 3BHK</h1>
+    <p>Walk through this apartment, then take the lift to any floor and open any door. <span id="openNow">All 13 towers, both clubhouses and the grounds are open.</span> Room layouts come from the printed plans. Furniture, finishes, heights and facades are estimates.</p>
+    <div class="go"><button id="goApt" class="pri" disabled>Enter the apartment</button><button id="goSite" disabled>Start at the entrance plaza</button><button id="goGym" disabled>Go to the clubhouse gym</button></div>
+    <div id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="stat" role="status">Loading the plan</p>
+    <p class="fine">Independent demo, rebuilt from the published brochure for The Prestige City, Hyderabad. Not affiliated with, endorsed or approved by the developer or architect. Not for purchase decisions. <a href="credits.html" style="color:inherit">Model and texture credits</a></p>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <header id="room"><b id="rn"></b><span id="rd"></span><em id="rs"></em></header>
+  <canvas id="map" width="360" height="360" role="button" tabindex="0" aria-label="Mini map. Tap a room to go there."></canvas>
+  <nav id="bar">
+    <button id="bPlaces" class="pri">Places</button>
+    <div class="seg" id="tod" role="group" aria-label="Time of day"></div>
+    <button id="bLamp" aria-pressed="false">Lights</button>
+    <button id="bStyle">Style</button>
+    <button id="bMeas" aria-pressed="false">Measure</button>
+    <button id="bMore">More</button>
+    <button id="bHelp" aria-label="How to move">?</button>
+  </nav>
+  <div id="dot" aria-hidden="true"></div>
+  <button id="act" hidden></button>
+  <div id="toast" role="status" hidden></div>
+  <div id="mlabel" hidden></div>
+  <div id="help" role="dialog" aria-label="How to move" hidden></div>
+  <div id="stat2" role="alert" hidden><p>The 3D view stopped because this device ran short of graphics memory.</p><button class="pri" onclick="location.reload()">Start again in light mode</button></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="tour" hidden><span></span><button id="tStop">Stop tour</button></div>
+  <div id="fps" hidden></div>
+  <div id="fade" aria-hidden="true"></div>
+</div>
+
+<aside id="sheet" hidden aria-live="polite"><header><h2></h2><button id="sx" aria-label="Close">Close</button></header><div id="sb"></div></aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
