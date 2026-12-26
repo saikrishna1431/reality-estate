@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { pack, take, forget } from './pak.js';
+import { unpack } from './unpack.js';
 
 export async function loadBin(url, onBytes) {
   let blob = take(url); if (!blob) {
@@ -10,8 +11,8 @@ export async function loadBin(url, onBytes) {
     blob = new Blob(parts);
   }
   const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-  if (head[0] === 0x1f && head[1] === 0x8b) return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  return blob.arrayBuffer();
+  const buf = await (head[0] === 0x1f && head[1] === 0x8b ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))) : blob).arrayBuffer();
+  return new DataView(buf).getUint32(0) === 0x4d4f5031 ? unpack(buf) : buf; // MOP1
 }
 const ARR = { f: Float32Array, H: Uint16Array, I: Uint32Array, b: Int8Array, B: Uint8Array };
 
