@@ -1,5 +1,6 @@
 // Community built from traced master-plan data (data/community.json).  Footprints and positions are traced; heights and facades are illustrative.
 import * as THREE from 'three';
+import { land, landChunk } from './land.js';
 import { loadBin } from './space.js';
 import { pack } from './pak.js';
 import { elev } from './world.js';
@@ -30,7 +31,7 @@ export class Community {
   async load(W, onBytes) {
     const D = this.D = await fetch('data/community.json').then(r => r.json()); await this.loadBlocked(); this.skyI = await fetch('data/sky.json').then(r => r.json()); this.skyT = {}; for (const k of ['day', 'sunset']) { const t = this.skyT[k] = this.tex.raw(`tex/sky_${k}${this.q.low ? '_s' : ''}.webp`); t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
     this.plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.glassM = new THREE.MeshStandardMaterial({ color: 0x1b2a2e, roughness: .06, metalness: .2, envMapIntensity: 1.6 });
-    this.light = new SiteLight(this); this.sky(); this.ground(); await this.facades(W, onBytes); this.villas(); this.clubs(); this.water(); this.lamps(W); this.gate(); this.lights(); this.W = W; await Promise.all(this.tex.wait); this.street = await street(this, onBytes); this.nature = new Nature(this); await this.nature.load(onBytes); this.light.all(); return this;
+    this.light = new SiteLight(this); this.sky(); this.ground(); await this.facades(W, onBytes); this.villas(); this.clubs(); this.water(); this.lamps(W); this.gate(); this.lights(); this.W = W; await Promise.all(this.tex.wait); this.street = await street(this, onBytes); this.nature = new Nature(this); await this.nature.load(onBytes); this.light.all(); this.land = land(this); return this;
   }
   prepare(cam, R) { if (!this.staleSun) return; this.staleSun = false; const p = cam.position; this.refill(p.x, p.y, p.z); this.street.view(p); this.light.still(R, cam); }
   view(cam, inside) { const p = cam.position; this.refill(p.x, p.y, p.z); this.nature.view(p); this.street.view(p);
@@ -51,7 +52,7 @@ export class Community {
     const U = this.skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() }, cl: { value: new THREE.Color() }, stars: { value: 0 }, tP: { value: null }, pk: { value: 0 }, pt: { value: new THREE.Color(1, 1, 1) }, pu: { value: 0 }, tN: { value: this.tex.get('noise', false, 1) }, t: this.time };
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}',
       fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,sc,cl;uniform float stars,t,pk,pu;uniform vec3 pt;uniform sampler2D tN,tP;
-void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,1.,h),.42));float s=max(dot(v,sun),0.);if(pk>.5){float e=asin(clamp(v.y,-1.,1.))/1.5707963;vec3 q=texture2D(tP,vec2(fract(atan(v.x,-v.z)/6.2831853+pu),clamp(e,.002,.998))).rgb;q=q*q*pt+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)-.5)*.006;c=mix(hor,q,smoothstep(-.01,.05,v.y));c+=sc*(pow(s,40.)*.12+smoothstep(.99965,.9999,s)*30.*step(.3,sun.y));gl_FragColor=vec4(max(c,0.),1.);}else{c+=sc*(pow(s,6.)*.10+pow(s,60.)*.35+smoothstep(.99965,.9999,s)*30.);
+void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,1.,h),.42));float s=max(dot(v,sun),0.);if(pk>.5){float e=asin(clamp(v.y,-1.,1.))/1.5707963;vec3 q=texture2D(tP,vec2(fract(atan(v.x,-v.z)/6.2831853+pu),clamp(e,.002,.998))).rgb;q=q*q*pt+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)-.5)*.006;c=mix(hor,q,smoothstep(-.02,.17,v.y));c+=sc*(pow(s,40.)*.12+smoothstep(.99965,.9999,s)*30.*step(.3,sun.y));gl_FragColor=vec4(max(c,0.),1.);}else{c+=sc*(pow(s,6.)*.10+pow(s,60.)*.35+smoothstep(.99965,.9999,s)*30.);
 if(v.y>.015){vec2 p=v.xz/(v.y+.12);float n=texture2D(tN,p*.09+t*.0006).r*.62+texture2D(tN,p*.31-t*.0009).g*.28+texture2D(tN,p*.9).b*.12;float a=smoothstep(.5,.78,n)*smoothstep(.015,.2,v.y);c=mix(c,cl*(.72+.5*n)+sc*pow(s,8.)*.4,a*.75);
 c+=stars*(1.-a)*step(.9975,fract(sin(dot(floor(v.xz/(v.y+.4)*260.),vec2(12.9,78.2)))*43758.5))*.8;}
 gl_FragColor=vec4(c,1.);}
@@ -62,17 +63,18 @@ gl_FragColor=vec4(c,1.);}
     this.envScene = new THREE.Scene(); const s2 = new THREE.Mesh(s.geometry, m); s2.frustumCulled = false; this.envScene.add(s2); const g = new THREE.Mesh(new THREE.CircleGeometry(50, 24).rotateX(-Math.PI / 2).translate(0, -2, 0), this.envG = new THREE.MeshBasicMaterial({ color: 0x555544 })); this.envScene.add(g);
   }
   ground() {
-    const T = this.tex, D = this.D, sp = T.raw(this.q.low ? 'tex/splat_s.png' : 'tex/splat.png'); sp.wrapS = sp.wrapT = THREE.ClampToEdgeWrapping; sp.colorSpace = THREE.NoColorSpace; sp.anisotropy = 4;
+    const T = this.tex, D = this.D, L = landChunk(D), sp = T.raw(this.q.low ? 'tex/splat_s.png' : 'tex/splat.png'); sp.wrapS = sp.wrapT = THREE.ClampToEdgeWrapping; sp.colorSpace = THREE.NoColorSpace; sp.anisotropy = 4;
     const m = new THREE.MeshStandardMaterial({ roughness: .95 }), I = T.info, inv = n => new THREE.Vector3(...I[n]);
     const U = { sp: { value: sp }, tG: { value: T.get('grass', true, 1) }, tA: { value: T.get('tarmac', true, 1) }, tP: { value: T.get('pavers', true, 1) }, tE: { value: T.get('earth', true, 1) }, tN: { value: T.get('noise', false, 1) }, o: { value: new THREE.Vector2(...D.origin) }, sz: { value: new THREE.Vector2(...D.size) }, mP: { value: inv('pavers') } };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;float gR;').replace('#include <map_fragment>', `
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;float gR;' + L.head).replace('#include <map_fragment>', `
 vec2 su=(vG+o)/sz;su.y=1.-su.y;vec3 k=smoothstep(.3,.7,texture2D(sp,su).rgb);k.b=texture2D(sp,su).b;float n1=texture2D(tN,vG/170.).r,n2=texture2D(tN,vG/23.).g;
 vec3 g=mix(texture2D(tG,vG/2.3).rgb,texture2D(tG,vG.yx/7.1).rgb,.45)*(.62+.8*mix(n1,n2,.4));g=mix(g,g*vec3(1.35,1.12,.7),smoothstep(.5,.8,n1)*.7);
+${L.main}
 vec3 e=mix(texture2D(tE,vG/3.).rgb*2.2+vec3(.06,.045,.025),vec3(.24,.20,.13),.35)*(.7+.6*n2);
 vec3 a=texture2D(tA,vG/3.).rgb*(1.5+.7*n2);vec3 p=texture2D(tP,vG/1.9).rgb/mP*vec3(.40,.34,.27)*(.85+.3*n1);
-vec3 c=mix(g,e,k.b);c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
+vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a=mix(a,vec3(.62,.60,.54),hm.x*.8);a=mix(a,g*.8,hm.y);}c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
     };
     const g = new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), me = this.groundMesh = new THREE.Mesh(g, m); me.receiveShadow = true; this.scene.add(me);
   }
