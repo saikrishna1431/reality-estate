@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { pack, take, forget } from './pak.js';
 import { unpack } from './unpack.js';
+import { Reflections } from './reflections.js';
 
 export async function loadBin(url, onBytes) {
   let blob = take(url); if (!blob) {
@@ -51,9 +52,12 @@ const pad = (src, n, map) => { const o = new Uint8Array(n * 4); if (map) for (le
 // shared between all spaces: model library, style, current light
 export class Library {
   constructor(renderer, tex, q) { this.renderer = renderer; this.tex = tex; this.q = q; this.geo = {}; this.style = 'warm'; this.floorPick = 'auto'; this.wallPick = null; this.live = new Set(); }
-  async init() { this.A = await fetch('data/assets.json').then(r => r.json()); this.pm = new THREE.PMREMGenerator(this.renderer); const s = new THREE.Scene(); s.background = new THREE.Color(.35, .33, .3); this.neutral = this.pm.fromScene(s, 0, .05, 10, { size: this.q.probe }); }
+  async init() { this.A = await fetch('data/assets.json').then(r => r.json()); this.rf = new Reflections(this.renderer, this.q.probe); const s = new THREE.Scene(); s.background = new THREE.Color(.35, .33, .3); this.neutral = this.rf.all(s, vec(0, 0, 0)); await this.lods(); }
+  // lighter triangle lists for furniture further away (pipeline/lod.mjs); only the published copy has them
+  async lods() { try { await pack('lod'); const j = take('data/lod.json'); if (!j) return; const J = JSON.parse(await j.text()), buf = await loadBin('data/lod.bin'); this.lod = {}; for (const id in J.g) this.lod[id] = J.g[id].map((g, l) => { const [o, n, t] = J.bin[`${id}|${l + 1}i`]; return { i: new THREE.BufferAttribute(new ARR[t](buf, o, n), 1), g }; }); } catch (e) { console.warn('no lighter furniture', e); } }
   asset(id) {
-    return this.geo[id] ??= (async () => { const a = this.A[id]; if (!a) throw new Error('no model ' + id); await pack((this.q.low ? 'b_' : 'a_') + id); const buf = await loadBin(`data/a/${id}.bin`), g = k => { const [o, n, t] = a.bin[k]; return new ARR[t](buf, o, n); }; return { a, p: new THREE.BufferAttribute(g('p'), 3), n: v3n(g('n')), u: new THREE.BufferAttribute(g('u'), 2), i: new THREE.BufferAttribute(g('i'), 1), m: g('m') }; })();
+    return this.geo[id] ??= (async () => { const a = this.A[id]; if (!a) throw new Error('no model ' + id); await pack((this.q.low ? 'b_' : 'a_') + id); const buf = await loadBin(`data/a/${id}.bin`), g = k => { const [o, n, t] = a.bin[k]; return new ARR[t](buf, o, n); }; const P = g('p'), N = g('n'); if (id === 'bench') for (let k = 0; k < P.length; k += 3) if (P[k + 1] < .002 && N[k / 3 * 4 + 1] > 100) P[k + 1] = .009; /* its rubber mat lies exactly at floor height and would flicker through the floor */
+      return { a, p: new THREE.BufferAttribute(P, 3), n: v3n(N), u: new THREE.BufferAttribute(g('u'), 2), i: new THREE.BufferAttribute(g('i'), 1), m: g('m') }; })();
   }
   setLight(L) { this.light = L; for (const s of this.live) s.setLight(L); }
   setStyle(s, floor, wall) { if (s) this.style = s; if (floor) this.floorPick = floor; if (wall !== undefined) this.wallPick = wall; for (const sp of this.live) sp.restyle(); }
@@ -129,7 +133,7 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
     const d = SURF[name] || { r: .6 }; let m;
     if (d.e) { m = new THREE.MeshBasicMaterial({ color: 0xffffff }); m.userData.emis = d.e; m.userData.screen = name === 'screenlit'; this.emis ??= []; this.emis.push(m); return this.sc[key] = m; }
     m = new THREE.MeshStandardMaterial({ roughness: d.r, metalness: d.m || 0, side: d.ds ? THREE.DoubleSide : THREE.FrontSide }); if (d.o) { m.transparent = true; m.opacity = d.o; m.depthWrite = false; }
-    m.userData.surf = name; this.patch(m, kind, room); this.applySurf(m); return this.sc[key] = m;
+    if (name === 'mat2') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; } m.userData.surf = name; this.patch(m, kind, room); this.applySurf(m); return this.sc[key] = m;
   }
   applySurf(m) {
     const n = m.userData.surf, d = SURF[n] || { r: .6 }, L = this.lib, st = this.home ? STYLES[L.style] : NONE; let t = n in st.t ? st.t[n] : d.t, c = st.c[n] || this.D.mats[n] || [.6, .6, .6], r = st.r?.[n] ?? d.r;
@@ -168,10 +172,10 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
     D.inst.forEach(([id, x, y, z, a, tilt, s, room, glow], i) => {
       const b = lib[id], G = new THREE.BufferGeometry(); G.setAttribute('position', b.p); G.setAttribute('normal', b.n); G.setAttribute('uv', b.u); G.setIndex(b.i); ['d', 's', 'l'].forEach((c, j) => { if (has('i' + i + c)) G.setAttribute('l' + j, pad(g('i' + i + c), b.m.length, b.m)); });
       const ms = b.a.groups.map(([mi, st, ct], gi) => { G.addGroup(st, ct, gi); return this.assetMat(id, b.a.mats[mi], mi, room, glow); });
-      const me = new THREE.Mesh(G, ms); me.position.set(x, y, z); me.rotation.set(tilt * Math.PI / 180, a * Math.PI / 180, 0, 'YXZ'); me.scale.setScalar(s); me.userData.furn = id; S.add(me); this.pick.push(me);
+      const me = new THREE.Mesh(G, ms); me.position.set(x, y, z); me.rotation.set(tilt * Math.PI / 180, a * Math.PI / 180, 0, 'YXZ'); me.scale.setScalar(s); me.userData.furn = id; S.add(me); this.pick.push(me); const L = this.lib.lod?.[id]; if (L) { G.computeBoundingSphere(); const c = G.boundingSphere; (this.far ??= []).push({ G, L, full: b, at: 0, x: x + c.center.x * s, z: z + c.center.z * s, r: c.radius * s }); }
     });
     this.glazing(); this.signs(); this.col = D.col.filter(c => c[5] > .22 && c[4] < 1.7 && !(c[5] - c[4] < .02)); // rugs and lintels do not block
-    S.traverse(o => { if (o.isMesh) { o.matrixAutoUpdate = true; } }); await Promise.all(this.lmaps.map(t => t.ready)); this.lib.live.add(this); if (this.lib.light) this.setLight(this.lib.light); return this;
+    S.traverse(o => { if (o.isMesh) { const l = [].concat(o.material); if (l.every(m => m.transparent)) o.layers.set(1); else if (l.some(m => m.transparent)) o.layers.enable(1); } }); /* layer 1 = seen through, drawn after the view outside */ await Promise.all(this.lmaps.map(t => t.ready)); this.lib.live.add(this); if (this.lib.light) this.setLight(this.lib.light); return this;
   }
   assetMat(id, q, mi, room, glow) {
     const key = [id, mi, room, glow ?? ''].join('|'); this.am ??= {}; if (this.am[key]) return this.am[key]; const f = n => (this.lib.q.low ? 'abo_s/' : 'abo/') + n.replace(/\.(jpg|png)$/, '.webp');
@@ -215,17 +219,23 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
   pose(d) { const e = d.t * d.t * (3 - 2 * d.t); if (d.slide) { const s = d.slide * d.w * .96 * e; d.pivot.position.set(d.hinge[0] + (d.ax === 'x' ? s : 0), 0, d.hinge[1] + (d.ax === 'x' ? 0 : s)); } else d.pivot.rotation.y = -d.th * d.t; }
   setLight(L) {
     const U = this.U, w0 = [...L.w0], w1 = L.w1; if (!this.sun) for (let i = 0; i < 3; i++) w0[i] += w1[i] * [.95, .55, .30][i] * 1.5; // spaces without a sunset bake reuse the day bake, tinted
-    U.w0.value.set(...w0); U.w1.value.set(...w1); U.w2.value.set(...L.w2); U.uLamp.value = L.lamp; for (const m of this.emis || []) { const e = m.userData.screen ? 1.4 : .25 + L.lamp * m.userData.emis; m.color.setRGB(e, e * (m.userData.screen ? .97 : L.lamp ? .78 : .95), e * (m.userData.screen ? .9 : L.lamp ? .52 : .9)); }
+    U.w0.value.set(...w0); U.w1.value.set(...w1); U.w2.value.set(...L.w2); U.uLamp.value = L.lamp; this.job = null; for (const m of this.emis || []) { const e = m.userData.screen ? 1.4 : .25 + L.lamp * m.userData.emis; m.color.setRGB(e, e * (m.userData.screen ? .97 : L.lamp ? .78 : .95), e * (m.userData.screen ? .9 : L.lamp ? .52 : .9)); }
     for (const s of this.sg) s.m.color.setScalar(s.m.userData.k * (s.m.userData.k > 1 ? 1.6 : L.lamp ? 1 : .7) / L.exp); this.sky = L.sky; this.queue = Object.keys(this.probes);
   }
-  // one room reflection per call, so a change of light never stalls a frame for long
-  stepProbe(scene, all, near) {
-    if (!this.queue?.length) return false; const R = this.lib.renderer;
-    do {
-      if (near && this.probes[near] && !this.probes[near].rt && this.queue.includes(near)) this.queue.unshift(...this.queue.splice(this.queue.indexOf(near), 1)); const k = this.queue.shift(), P = this.probes[k], old = P.rt, bg = scene.background, ms = (this.mirrors || []).map(m => m.obj?.visible); for (const m of this.mirrors || []) if (m.obj) m.obj.visible = false;
-      scene.background = new THREE.Color(...this.sky); P.rt = this.lib.pm.fromScene(scene, 0, .05, 60, { size: this.lib.q.probe, position: P.wpos }); scene.background = bg; (this.mirrors || []).forEach((m, i) => { if (m.obj) m.obj.visible = ms[i]; });
-      for (const m of this.mats) if (m.userData.room === k) m.envMap = P.rt.texture; old?.dispose();
-    } while (all && this.queue.length); return true;
+  // level of detail of the furniture around the visitor
+  detail(X, Z, k = 1) { const x = X - this.ox, z = Z - this.oz; for (const f of this.far || []) { const d = (Math.hypot(f.x - x, f.z - z) - f.r) * k, l = d < (f.at > 0 ? 1.9 : 2.3) ? 0 : d < (f.at > 1 ? 6 : 6.8) ? 1 : 2; if (l === f.at) continue; f.at = l; f.G.clearGroups(); if (l) { const q = f.L[l - 1]; f.G.setIndex(q.i); q.g.forEach(([a, n], i) => n && f.G.addGroup(a, n, i)); } else { f.G.setIndex(f.full.i); f.full.a.groups.forEach(([, a, n], i) => f.G.addGroup(a, n, i)); } } }
+  // Reflections of the rooms are drawn in small steps, one per frame: six views, then the blurred copies.  The nearest room goes first, rooms far away wait until the visitor stands still.
+  // whole = finish one room at once, while a loading message is up anyway
+  stepProbe(scene, whole, at, rest = true) {
+    if (!this.job) {
+      if (!this.queue?.length) return false; let k = this.queue[0]; if (at) { let b = 1e9; const x = at.x - this.ox, z = at.z - this.oz; for (const q of this.queue) { const P = this.probes[q], d = Math.hypot(Math.max(P.min.x - x, 0, x - P.max.x), Math.max(P.min.z - z, 0, z - P.max.z)) + (Math.hypot(P.pos.x - x, P.pos.z - z) * .01); if (d < b) { b = d; k = q; } } if (b > 7 && !rest) return false; }
+      this.queue.splice(this.queue.indexOf(k), 1); this.job = { k, s: this.lib.rf.start(this.probes[k].wpos) };
+    }
+    const J = this.job, P = this.probes[J.k], bg = scene.background, ms = (this.mirrors || []).map(m => m.obj?.visible); for (const m of this.mirrors || []) if (m.obj) m.obj.visible = false;
+    scene.background = new THREE.Color(...this.sky); let rt; do rt = this.lib.rf.step(J.s, scene); while (whole && !rt); scene.background = bg; (this.mirrors || []).forEach((m, i) => { if (m.obj) m.obj.visible = ms[i]; });
+    if (rt) { const old = P.rt; P.rt = rt; for (const m of this.mats) if (m.userData.room === J.k || !this.probes[m.userData.room]?.rt) m.envMap = rt.texture; /* rooms still waiting borrow it */ old?.dispose(); this.job = null; } return true;
   }
+  // sends pictures to the graphics chip one at a time while loading, so the first look at a room does not stall
+  async warm() { const R = this.lib.renderer; const sent = this.lib.sent ??= new WeakSet(); const end = performance.now() + 2500; let t0 = performance.now(); for (const t of [...this.lmaps, ...this.used]) { if (this.dead || performance.now() > end) return; if (!t.image || sent.has(t)) continue; try { await t.image.decode?.(); } catch { /* already drawn or not decodable */ } R.initTexture(t); sent.add(t); t.addEventListener('dispose', () => sent.delete(t)); if (performance.now() - t0 > 7) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }
   dispose() { this.dead = true; this.lib.live.delete(this); const keep = new Set(); for (const s of this.lib.live) for (const t of s.used) keep.add(t); for (const t of this.used) if (!keep.has(t)) t.dispose(); for (const t of this.lmaps || []) t.dispose(); this.group.traverse(o => { if (!o.isMesh) return; const G = o.geometry; if (o.userData.furn) { for (const k of ['position', 'normal', 'uv']) G.deleteAttribute(k); G.setIndex(null); } G.dispose(); }); /* model buffers are shared with other spaces, so only the light is freed */ for (const m of this.mats) m.dispose(); for (const s of this.sg || []) { s.t.dispose(); s.m.dispose(); } for (const P of Object.values(this.probes)) P.rt?.dispose(); for (const m of this.mirrors || []) m.obj?.dispose(); }
 }

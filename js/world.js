@@ -14,9 +14,9 @@ export class World {
   unitReady(t, f, i) { const u = this.unit(t, f, i); return u.kind === 'void' || this.ready(u.id); }
   // ---- loading
   get(id, onBytes) {
-    let e = this.cache.get(id); if (!e) { const sp = new Space(this.lib, id); e = { sp, p: sp.load(onBytes).then(async () => { if (this.q.mirror) sp.enableMirrors(this.q.mirror); await this.compile(sp); return sp; }).catch(err => { this.cache.delete(id); throw err; }) }; this.cache.set(id, e); } e.used = ++this.gen; return e.p;
+    let e = this.cache.get(id); if (!e) { const sp = new Space(this.lib, id); e = { sp, p: sp.load(onBytes).then(async () => { if (this.q.mirror) sp.enableMirrors(this.q.mirror); sp.detail(1e4, 1e4); await this.compile(sp); await sp.warm(); return sp; }).catch(err => { this.cache.delete(id); throw err; }) }; this.cache.set(id, e); } e.used = ++this.gen; return e.p;
   }
-  async compile(sp) { try { await Promise.race([this.lib.renderer.compileAsync(sp.group, this.cam, this.scene), new Promise(r => setTimeout(r, 6000))]); } catch { /* compiled on first draw instead */ } }
+  async compile(sp) { try { await Promise.race([(async () => { const R = this.lib.renderer; await R.compileAsync(sp.group, this.cam, this.scene); R.setRenderTarget(this.lib.rf.src); const p = R.compileAsync(sp.group, this.cam, this.scene); R.setRenderTarget(null); await p; /* the second set is for drawing reflections */ })(), new Promise(r => setTimeout(r, 6000))]); } catch { /* compiled on first draw instead */ } }
   trim() { const keep = new Set(this.act.map(a => a.sp.id)), l = [...this.cache].filter(([id, e]) => !keep.has(id) && this.lib.live.has(e.sp)).sort((a, b) => a[1].used - b[1].used); while (l.length > this.q.cache) { const [id, e] = l.shift(); this.cache.delete(id); e.sp.dispose(); } }
   show(sp, x, z, tag) { sp.place(x, z); for (const d of sp.doors) { d.t = d.target = 0; sp.pose(d); } this.scene.add(sp.group); this.act.push({ sp, tag }); this.rebuild(); return sp; }
   hide(tag) { this.act = this.act.filter(a => { if (a.tag !== tag) return true; a.sp.group.removeFromParent(); return false; }); this.rebuild(); this.trim(); }
@@ -46,7 +46,7 @@ export class World {
     const t = this.b.t, f = this.f, u = this.unit(t, f, i), d = this.mainDoor(i); if (u.kind === 'void') return 'void'; if (!this.ready(u.id)) return 'soon'; if (this.home?.i === i) { d.target = d.target ? 0 : 1; return 'ok'; }
     const cor = this.cor, k = ++this.want || (this.want = 1), sp = await this.get(u.id); if (this.cor !== cor || this.f !== f || k !== this.want) return 'late';
     if (this.home) { const o = this.mainDoor(this.home.i); o.target = 0; if (instant) { o.t = 0; cor.pose(o); } if (o.t > 0) { await new Promise(r => { const w = () => o.t > 0 && this.cor === cor ? setTimeout(w, 60) : r(); w(); }); } if (this.cor !== cor || this.f !== f) return 'late'; this.hide('home'); }
-    this.home = { i, ...u }; this.show(sp, u.x, u.y, 'home'); this.lib.live.has(sp) && sp.label(q => q === 'club' ? '' : ''); if (sp.queue?.length) sp.stepProbe(this.scene); d.target = 1; if (instant) { d.t = 1; cor.pose(d); } return 'ok';
+    this.home = { i, ...u }; this.show(sp, u.x, u.y, 'home'); this.lib.live.has(sp) && sp.label(q => q === 'club' ? '' : ''); if (instant && sp.queue?.length) sp.stepProbe(this.scene, true, { x: sp.first.wpos.x, z: sp.first.wpos.z }); d.target = 1; if (instant) { d.t = 1; cor.pose(d); } return 'ok';
   }
   async enterClub(id, fl, onBytes) {
     const c = this.club(id), g = ++this.nav || (this.nav = 1), F = c.floors[fl], sp = await this.get(F.id, onBytes); if (g !== this.nav) return false; this.clear(); this.b = { kind: 'club', id, c }; this.f = fl; this.setFrame(c.at, c.rot, F.y); this.show(sp, 0, 0, 'club'); sp.label(k => k === 'club' ? c.name : F.label); this.on.change?.(); return true;
@@ -86,5 +86,7 @@ export class World {
     }
     best ??= [(a + c) / 2, (b + d) / 2, 0]; sp.spots[k] = best; return [best[0] + sp.ox, best[1] + sp.oz, best[2]];
   }
-  stepProbe(near) { for (const { sp } of [...this.act].reverse()) if (sp.queue?.length) return sp.stepProbe(this.scene, false, near); return false; }
+  // one small piece of a room reflection; true while there is more to do nearby
+  stepProbe(at, whole, rest) { for (const { sp } of [...this.act].reverse()) if ((sp.job || sp.queue?.length) && sp.stepProbe(this.scene, whole, at, rest)) return this.more = true; return this.more = false; }
+  detail(x, z) { const d = this.dt; if (d && d[2] === this.act.length && d[3] === this.act.at(-1)?.sp && Math.hypot(d[0] - x, d[1] - z) < .35) return; this.dt = [x, z, this.act.length, this.act.at(-1)?.sp]; for (const { sp } of this.act) sp.detail(x, z, this.q.low ? 1 : this.q.mirror ? .55 : .75); }
 }

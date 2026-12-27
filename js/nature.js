@@ -51,14 +51,15 @@ vec4 look(sampler2D t){float a=floor(vC.x+.0001),e=floor(vC.y+.0001),fa=smoothst
       const i = new THREE.InstancedMesh(G, me, near); i.customDepthMaterial = d2; i.count = 0; i.frustumCulled = false; i.castShadow = i.receiveShadow = true; this.scene.add(i); return i; });
     s.cap = near;
   }
-  // splits every species into near meshes and impostors around the viewer
+  // splits every species into near meshes and impostors around the viewer; one species per frame while walking
   refill(x, y, z, force) {
-    const c = this.rc; if (!force && c && Math.hypot(c[0] - x, c[1] - y, c[2] - z) < 2.5) return; this.rc = [x, y, z]; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    for (const s of Object.values(this.sp)) {
-      const bush = s.kind === 'bush', R = bush ? this.q.tree * .55 : this.q.tree, B = bush ? 110 : this.q.bill, h = s.H / 2; const l = s.l.map((t, i) => [Math.hypot(t[0] - x, y - h, t[1] - z), i]), nr = l.filter(a => a[0] < R).sort((a, b) => a[0] - b[0]).slice(0, s.cap), set = new Set(nr.map(a => a[1])); let k = 0; for (const [d, i] of l) { if (set.has(i) || d > B) continue; const t = s.l[i]; s.a.setXYZW(k, t[0], t[1], t[2], t[3]); s.b.setX(k++, t[4]); } s.far.geometry.instanceCount = k; s.far.visible = k > 0; s.a.needsUpdate = s.b.needsUpdate = true;
-      nr.forEach(([, i], j) => { const t = s.l[i]; M.compose(v.set(t[0], 0, t[1]), Q.setFromAxisAngle(Y, t[3]), sc.setScalar(t[2])); for (const m of s.mesh) m.setMatrixAt(j, M); }); for (const m of s.mesh) { m.count = nr.length; m.visible = nr.length > 0; m.instanceMatrix.needsUpdate = true; }
-    }
-    this.site.dirty = true;
+    const c = this.rc; if (force || !c || Math.hypot(c[0] - x, c[1] - y, c[2] - z) >= (this.q.low ? 4 : 2.5)) { this.rc = [x, y, z]; this.todo = Object.values(this.sp); } if (force) { while (this.todo.length) this.split(this.todo.pop(), x, y, z); } else if (this.todo?.length) this.split(this.todo.pop(), x, y, z);
+  }
+  split(s, x, y, z) {
+    const M = this.M ??= new THREE.Matrix4(), Q = this.Q ??= new THREE.Quaternion(), Y = this.Y ??= new THREE.Vector3(0, 1, 0), v = this.v ??= new THREE.Vector3(), sc = this.sc ??= new THREE.Vector3(), n = s.l.length, d = s.d ??= new Float32Array(n), A = s.a.array, C = s.b.array;
+    const bush = s.kind === 'bush', R = bush ? this.q.tree * .55 : this.q.tree, B = bush ? 110 : this.q.bill, h = s.H / 2; let nr = []; for (let i = 0; i < n; i++) { const t = s.l[i]; d[i] = Math.hypot(t[0] - x, y - h, t[1] - z); if (d[i] < R) nr.push(i); } nr.sort((a, b) => d[a] - d[b]); if (nr.length > s.cap) nr.length = s.cap; for (const i of nr) d[i] = 1e9;
+    let k = 0; for (let i = 0; i < n; i++) { if (d[i] > B) continue; const t = s.l[i], o = k * 4; A[o] = t[0]; A[o + 1] = t[1]; A[o + 2] = t[2]; A[o + 3] = t[3]; C[k++] = t[4]; } s.far.geometry.instanceCount = k; s.far.visible = k > 0; if (k) for (const [q, w] of [[s.a, 4], [s.b, 1]]) { q.clearUpdateRanges(); q.addUpdateRange(0, k * w); q.needsUpdate = true; }
+    nr.forEach((i, j) => { const t = s.l[i]; M.compose(v.set(t[0], 0, t[1]), Q.setFromAxisAngle(Y, t[3]), sc.setScalar(t[2])); for (const m of s.mesh) m.setMatrixAt(j, M); }); for (const m of s.mesh) { m.count = nr.length; m.visible = nr.length > 0; m.instanceMatrix.needsUpdate = true; }
   }
 
   grass() {
@@ -80,5 +81,5 @@ vec3 G=vec3(${mean.map(v => v.toFixed(4))})*(.62+.8*mix(n1,n2,.4));G=mix(G,G*vec
   }
   // lighter planting for slow devices: fewer blades, trees switch to pictures sooner
   cut(n) { const k = [1, .55, .3, .12][n]; for (const m of this.gl) { m.userData.n ??= m.geometry.instanceCount; m.geometry.instanceCount = Math.floor(m.userData.n * k); } this.q.tree = Math.min(this.q.tree, [99, 26, 16, 9][n]); this.rc = null; }
-  view(p) { this.refill(p.x, p.y, p.z); const v = p.y < 14 && p.x > -560 && p.x < 480; for (const m of this.gl) m.visible = v; }
+  view(p, still) { if (!still || this.todo?.length) this.refill(p.x, p.y, p.z); const v = p.y < 14 && p.x > -560 && p.x < 480; for (const m of this.gl) m.visible = v; }
 }

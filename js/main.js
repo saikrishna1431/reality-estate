@@ -10,7 +10,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('k3d.' 
 
 // near = metres of full facade detail, cache = spaces kept in memory besides the ones around you
 const PRESETS = {
-  low: { pr: 1.25, shadow: 1024, probe: 64, mirror: 0, low: true, near: 42, cache: 1, grass: 9000, gr: 16, tree: 26, treeN: 14, bill: 420, span: 80, far: 2048 },
+  low: { pr: 1.25, shadow: 1024, probe: 128, mirror: 0, low: true, near: 42, cache: 1, grass: 9000, gr: 16, tree: 26, treeN: 14, bill: 420, span: 80, far: 2048 },
   medium: { pr: 1.4, shadow: 2048, probe: 128, mirror: 0, near: 80, cache: 3, grass: 45000, gr: 28, tree: 48, treeN: 40, bill: 700, span: 110, far: 3072 },
   high: { pr: 2, shadow: 4096, probe: 256, mirror: 768, near: 130, cache: 5, grass: 130000, gr: 42, tree: 85, treeN: 120, bill: 1200, span: 130, far: 4096 },
 };
@@ -41,7 +41,7 @@ const tex = new Tex();
 const cv = $('#view'); let R;
 try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { $('#stat').textContent = 'This browser could not start WebGL 2, which the walkthrough needs. Try a current version of Chrome, Edge, Safari or Firefox with hardware acceleration on.'; throw new Error('no webgl'); }
 R.autoClear = false; R.toneMapping = THREE.AgXToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; let pr = Math.min(devicePixelRatio, q.pr);
-const cam = new THREE.PerspectiveCamera(68, 1, .04, 80), camO = new THREE.PerspectiveCamera(68, 1, .25, 6000);
+const cam = new THREE.PerspectiveCamera(68, 1, .07, 80), camO = new THREE.PerspectiveCamera(68, 1, .25, 6000);
 // vertical angle of view. Phones get at least 58 degrees across when held upright (it was 41); S.wide widens or narrows it (slider, or pinch with two fingers)
 const fov = (w, h) => { const a = w / h, t = Math.tan((a < 1 ? 78 : touch ? 70 : 66) * Math.PI / 360), across = Math.tan((touch ? 58 : 50) * Math.PI / 360) / a; return Math.min(112, 2 * Math.atan(Math.max(t, a < 1 ? across : 0) * S.wide) * 180 / Math.PI); };
 function setWide(v) { S.wide = Math.max(.7, Math.min(1.35, v)); store.set('wide', S.wide); for (const c of [cam, camO]) { c.fov = fov(innerWidth, innerHeight); c.updateProjectionMatrix(); } }
@@ -65,7 +65,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), fade = v => { $('#fade')
 async function busy(t, fn) { if (S.busy) return false; S.busy = true; const h = setTimeout(() => toast(t, 0), 250); try { const r = await fn(); clearTimeout(h); if ($('#toast').textContent === t) toast('', 0); return r; } catch (e) { clearTimeout(h); console.error(e); toast('That place did not load. Check the connection and try again.', 5000); return false; } finally { S.busy = false; } }
 const face = (x, z, tx, tz) => { S.yaw = Math.atan2(-(tx - x), -(tz - z)); S.pitch = -.04; };
 const land = (x, z, yaw) => { S.path = null; mark(false); pos.set(x, 0, z); S.h = S.vy = 0; vel.set(0, 0); if (yaw !== undefined) { S.yaw = yaw; S.pitch = -.05; } W.near = null; };
-function inside() { S.mode = 'in'; clearMeasure(); drawBase(); lastR = ''; site.dirty = true; }
+function inside() { S.mode = 'in'; clearMeasure(); drawBase(); lastR = ''; if (!q.low) site.dirty = true; W.stepProbe(pos, true); }
 function stand(sp, k) { if (!sp.D.rooms[k]) k = sp.first.k; const [x, z, a] = W.spot(sp, k); land(x, z, a); S.room = k; }
 const SOON = 'is still being built and opens in the next update', soon = n => { toast(`${n} ${SOON}`, 4000); return Promise.resolve(false); };
 const goHome = (n, f, i, room) => !W.towerReady(n) ? soon(`Tower ${n}`) : !W.unitReady(W.tower(n), f, i) ? soon(`Home ${W.number(f, i)}`) : busy(W.b?.n === n && W.f === f && W.home?.i === i ? 'One moment' : `Opening home ${W.number(f, i)} in Tower ${n}`, async () => {
@@ -100,7 +100,7 @@ function doorways() {
     for (const e of ENT) { const D = Math.hypot(e.x - pos.x, e.z - pos.z); if (D > 30) continue; if (!e.pre && entReady(e)) { e.pre = 1; load0(e).catch(() => { e.pre = 0; }); setTimeout(() => { e.pre = 0; }, 60000); } if (D > 4) continue; const [lx, lz] = toLocal(e, pos.x, pos.z), [v, u] = across(e, lx, lz); if (!entReady(e)) { if (v < .6 && v > -1.6 && u < e.w && performance.now() - (e.told || -1e5) > 9000) { e.told = performance.now(); soon(e.name); } continue; } if (v < .05 && v > -1.6 && u < e.w / 2 + .2) return enter(e, lx, lz); }
   } else if (W.f === 0 && W.b) for (const e of ENT) if (W.b.kind === 'tower' ? e.n === W.b.n : e.id === W.b.id) { const [v, u] = across(e, pos.x, pos.z); if (v > .45 && v < 3 && u < e.w / 2 + .6) return leave(e); }
 }
-const enter = (e, lx, lz) => busy(`Entering ${e.name}`, async () => { const ok = e.n ? await W.enterTower(e.n, 0) : await W.enterClub(e.id, 0); if (!ok) return; pos.set(lx - e.d[0] * .15, 0, lz - e.d[1] * .15); S.yaw += e.rot * Math.PI / 180; W.near = null; W.stepProbe(); inside(); });
+const enter = (e, lx, lz) => busy(`Entering ${e.name}`, async () => { const ok = e.n ? await W.enterTower(e.n, 0) : await W.enterClub(e.id, 0); if (!ok) return; pos.set(lx - e.d[0] * .15, 0, lz - e.d[1] * .15); S.yaw += e.rot * Math.PI / 180; W.near = null; inside(); });
 function leave(e) { const [x, z] = W.toWorld(pos.x + e.d[0] * .3, pos.z + e.d[1] * .3); S.yaw -= e.rot * Math.PI / 180; S.mode = 'site'; pos.x = x; pos.z = z; site.hide(null); site.dirty = true; clearMeasure(); drawBase(); lastR = ''; }
 
 // ---------- lifts and stairs
@@ -158,7 +158,7 @@ function findTarget() {
   const a = $('#act'), t = target?.t; if (a.dataset.t !== (t || '')) { a.dataset.t = t || ''; a.hidden = !t; if (t) a.replaceChildren(el('kbd', { text: 'E' }), t); }
 }
 function act() { if (target) target.f(); } $('#act').onclick = act;
-const ray = new THREE.Raycaster();
+const ray = new THREE.Raycaster(); ray.layers.enable(1);
 const useDoor = d => { if (d.lift !== undefined) { liftDoors(d.lift, 1); settled(d.lift).then(() => { if (W.b?.kind === 'tower' && W.doors.includes(d) && !S.busy && cabAt() < 0) { const s = d.sp.seg(d), c = W.cor.D.rooms['lift' + d.lift]?.bb; if (c) walkTo((c[0] + c[2]) / 2, (c[1] + c[3]) / 2, () => sheet('lift')); } }); } else if (d.go === 'stair') sheet('stairs'); else if (typeof d.go === 'number') knock(d.go); else d.target = d.target ? 0 : 1; };
 const near = (d, x, z) => { const s = d.sp.seg(d), dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))); return [Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t)]; };
 const crosses = (d, ax, az, bx, bz) => { const s = d.sp.seg(d), o = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px); return o(ax, az, bx, bz, s[0], s[1]) * o(ax, az, bx, bz, s[2], s[3]) < 0 && o(s[0], s[1], s[2], s[3], ax, az) * o(s[0], s[1], s[2], s[3], bx, bz) < 0; };
@@ -262,12 +262,14 @@ let lastR = ''; function label() {
 }
 
 // ---------- loop
-let last = performance.now(); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(); let acc = 0, frames = 0, tick = 0, bob = 0, slow = 0, fast = 0, drops = 0, still = 0, idle = 0, was = ''; S.stat = {}; const top = Math.min(devicePixelRatio, q.low ? 1.8 : q.pr), floor = q.low ? .75 : .8; S.cut = 0;
-// keeps walking smooth: first a softer picture, then less grass and shorter tree distance; sharper again when there is room
-function govern(f) {
-  if (S.busy) return; slow = f < 34 ? slow + (f < 20 ? 2 : 1) : 0; fast = f > 56 ? fast + 1 : 0;
-  if (slow >= 2) { slow = 0; drops++; if (pr > floor) { pr = Math.max(floor, pr * (f < 20 ? .7 : .84)); size(); } else if (S.cut < 3) { S.cut++; site.cut(S.cut); } }
-  if (fast >= 8 && drops < 4 && pr < top) { fast = 0; pr = Math.min(top, pr * 1.12); size(); }
+let last = performance.now(); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(); let acc = 0, frames = 0, tick = 0, bob = 0, slow = 0, fast = 0, drops = 0, still = 0, idle = 0, was = ''; S.stat = {}; const top = Math.min(devicePixelRatio, q.low ? 1.5 : q.pr), floor = q.low ? .75 : .8; S.cut = 0;
+// Keeps walking smooth: first a softer picture, then less grass and shorter tree distance.  The new size is applied just before the next frame is drawn, because changing it empties the screen.
+// A phone in low-power mode is held at 30 frames a second by its system.  Then a softer picture would not help, so it is taken back.
+let want = 0, before = null, held = false; function govern(f) {
+  if (S.busy || want) return; const low = held ? 25 : 48; if (before) { if (before.pr && f < before.f * 1.08 && f > 27 && f < 32) { held = true; want = before.pr; } before = null; slow = 0; return; }
+  slow = f < low ? slow + (f < low * .6 ? 2 : 1) : 0; fast = f > (held ? 29 : 57) ? fast + 1 : 0;
+  if (slow >= 2) { slow = 0; drops++; if (pr > floor) { before = { f, pr }; want = Math.max(floor, pr * (f < 24 ? .72 : .86)); } else if (S.cut < 3) { S.cut++; site.cut(S.cut); } }
+  if (fast >= 12 && !drops && pr < top) { fast = 0; want = Math.min(top, pr * 1.2); }
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); acc = frames = slow = 0; });
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); S.run = false; store.set('q', 'low'); $('#stat2').hidden = false; });
@@ -286,20 +288,24 @@ function drawInside() {
   c.group.visible = false; R.render(W.scene, cam); c.group.visible = true; x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); if (x1 <= x0 || y1 <= y0) return;
   h.group.visible = false; const X = innerWidth / 2, Y = innerHeight / 2; R.setScissorTest(true); R.setScissor((x0 + 1) * X, (y0 + 1) * Y, (x1 - x0) * X, (y1 - y0) * Y); R.render(W.scene, cam); R.setScissorTest(false); h.group.visible = true;
 }
+let dN = 0, dF = 1; const GL = R.getContext(), depth = (n, f) => { dN = n; dF = f; GL.depthRange(n, f); }; { const s = R.shadowMap, f = s.render; s.render = (...a) => { GL.depthRange(0, 1); f.apply(s, a); GL.depthRange(dN, dF); }; } // shadows always use the full range
 const MW = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 function render() {
   const a = S.mode === 'in', y = S.h + S.eye + (S.bob ? Math.sin(bob) * .018 : 0); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); cam.position.set(pos.x, a ? y : y + .02, pos.z); cam.updateMatrixWorld(); if (a) MW.multiplyMatrices(W.frame, cam.matrixWorld); else MW.copy(cam.matrixWorld); MW.decompose(camO.position, camO.quaternion, one); camO.updateMatrixWorld();
   for (const e of ENT) if (e.door) e.door.visible = !(a && (e.n ? W.b?.n === e.n : W.b?.id === e.id));
   let out = true; if (a) { fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); out = S.out || W.windows.some(w => fr.intersectsBox(w)); site.hide(W.b?.kind === 'club' ? { club: W.b.c.floors[W.f].id } : W.home ? { n: W.b.n, f: W.f, i: W.home.i } : null); }
-  R.info.autoReset = false; R.info.reset(); R.clear();
+  R.clear();
+  // The room comes first and takes the front half of the depth range, so the view outside is only worked out where a window or balcony shows it; glass goes on top.
+  if (a) { W.detail(pos.x, pos.z); depth(0, .5); R.toneMappingExposure = S.exp; cam.layers.set(0); drawInside(); depth(.5, 1); }
   if (out) { const p = camO.position; site.prepare(camO, R); site.focus(p.x, p.z, a ? 620 : q.span); site.view(camO, a); site.porch(camO.position); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = S.expO * (a ? 1.3 : 1 + .32 * site.adapt(camO, S.dt || .03)); R.render(site.scene, camO); R.toneMapping = THREE.AgXToneMapping; }
-  if (a) { R.clearDepth(); R.toneMappingExposure = S.exp; drawInside(); }
+  if (a) { depth(0, .5); R.toneMappingExposure = S.exp; cam.layers.set(1); drawInside(); cam.layers.enable(0); } depth(0, 1);
   if (mP.length === 2) { V.copy(mP[0]).add(mP[1]).multiplyScalar(.5).project(a ? cam : camO); const e = $('#mlabel'); e.hidden = V.z > 1; const d = mP[0].distanceTo(mP[1]); e.textContent = `${d.toFixed(2)} m · ${ftin(d)}`; e.style.left = (V.x + 1) / 2 * innerWidth + 'px'; e.style.top = (1 - V.y) / 2 * innerHeight + 'px'; }
 }
+let seen = ''; function draw() { const here = `${pos.x},${pos.z},${S.yaw},${S.pitch}`, rest = here === seen; seen = here; if (want) { pr = want; want = 0; size(); } R.info.autoReset = false; R.info.reset(); if (S.mode === 'in' && (!q.low || rest || tick % 2)) { R.toneMappingExposure = 1; W.stepProbe(pos, false, rest); } render(); }
 function loop() {
   requestAnimationFrame(loop); const now = performance.now(), raw = Math.max(0, (now - last) / 1000), dt = Math.min(raw, .3); last = now; S.dt = dt; if (!S.run) return; for (let r = dt; r > 0; r -= .05) { const d = Math.min(r, .05); step(d); W.update(d, S.mode === 'in' ? pos : null, S.room); } site.time.value += dt; { // nothing moves for a while: draw less often, so phones stay cool
-    const k = [pos.x, pos.z, S.yaw, S.pitch, S.h, S.time, S.lamp, S.mode, S.f, sh.hidden, innerWidth].join(); still = k === was && !W.doors.some(d => d.t !== d.target) && !S.busy && !(S.mode === 'in' && W.act.some(a => a.sp.queue?.length)) ? still + raw : 0; was = k; if (still > 2 && !Q.has('fix') && ++idle % 3) return; }
-  if (S.mode === 'in' && tick % (q.low ? 3 : 1) === 0) { R.toneMappingExposure = 1; W.stepProbe(S.room); } render(); acc += raw; frames++; if (++tick % 6 === 0) { findTarget(); label(); drawMap(); }
+    const k = [pos.x, pos.z, S.yaw, S.pitch, S.h, S.time, S.lamp, S.mode, S.f, sh.hidden, innerWidth].join(); still = k === was && !W.doors.some(d => d.t !== d.target) && !S.busy && !(S.mode === 'in' && W.more) ? still + raw : 0; was = k; if (still > 2 && !Q.has('fix') && ++idle % 3) return; }
+  draw(); acc += raw; frames++; if (++tick % 6 === 0) { findTarget(); label(); drawMap(); }
   if (acc > .8) { const f = frames / acc; S.fps = f; $('#fps').textContent = `${f.toFixed(0)} fps · ${R.info.render.calls} draws · ${(R.info.render.triangles / 1e6).toFixed(2)} M triangles`; acc = frames = 0; if (!Q.has('fix') && document.visibilityState === 'visible' && still < 1) govern(f); }
 }
 
@@ -310,10 +316,10 @@ async function main() {
   const t0 = performance.now(), J = u => fetch(u).then(r => r.json()); J('data/ready.json').then(r => { if (!['C1', 'C13', 'T', 'V'].every(i => r.includes(i))) $('#openNow').textContent = 'Tower 6, both clubhouses and the grounds are open now. The other 12 towers open in the next update.'; }, () => { }); J('data/plan.json').then(planSVG).catch(() => { }); J('data/credits.json').then(c => S.credits = c).catch(() => { }); J('data/start.json').then(p => { S.pics = p; for (const b of document.querySelectorAll('[data-pic]')) b.style.backgroundImage = `url(${p[b.dataset.pic]})`; }).catch(() => { }); [tex.info] = await Promise.all([J('data/tex.json'), W.init(), lib.init()]); lib.style = S.style; const iv = S.iv = setInterval(() => pg(), 200), nb = n => bytes += n; const T = TIMES[Q.get('time')] ? Q.get('time') : 'day'; S.time = T; S.lamp = TIMES[T].lamp;
   await Promise.all([W.get(W.unit(W.tower(HOME0.n), HOME0.f, HOME0.i).id, nb), W.get('C' + HOME0.n, nb), site.load(W, nb)]); entrances(); await Promise.all(tex.wait); clearInterval(iv); pg('Preparing the light');
   const im = tex.raw('tex/splat_s.png').image || await new THREE.ImageLoader().loadAsync('tex/splat_s.png'); { const c = document.createElement('canvas'); c.width = 924; c.height = 660; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 924, 660); const d = x.getImageData(0, 0, 924, 660), p = d.data; for (let i = 0; i < p.length; i += 4) { const r = p[i], g = p[i + 1]; p[i] = r > 90 ? 120 : 214; p[i + 1] = r > 90 ? 122 : 205; p[i + 2] = r > 90 ? 122 : 186; p[i + 3] = Math.max(r, g) > 90 ? 255 : 0; } x.putImageData(d, 0, 0); splat = c; }
-  await wait(30); setTime(T); await goHome(HOME0.n, HOME0.f, HOME0.i); R.toneMappingExposure = 1; for (let i = 0; i < 4; i++) W.stepProbe('living'); S.load = performance.now() - t0; render(); S.ready = true;
+  await wait(30); setTime(T); await goHome(HOME0.n, HOME0.f, HOME0.i); R.toneMappingExposure = 1; W.stepProbe(pos, true); S.load = performance.now() - t0; render(); S.ready = true;
   $('#prog i').style.width = '100%'; $('#stat').textContent = 'Ready'; for (const b of ['#goApt', '#goSite', '#goGym', '#goTour']) $(b).disabled = false; loop(); if (Q.has('auto')) go(Q.get('auto'));
 }
 function go(w) { const s = $('#start'); s.classList.add('out'); setTimeout(() => s.remove(), 600); $('#hud').hidden = false; S.run = true; if (w === 'site') goPlace(site.D.places[0]); if (w === 'gym') goClub('Z', 1, 'gym'); cv.focus(); if (w === 'tour') return startTour(); if (!Q.has('auto') && !store.get('seen', 0)) help(); }
 $('#goApt').onclick = () => go(); $('#goSite').onclick = () => go('site'); $('#goGym').onclick = () => go('gym'); $('#goTour').onclick = () => go('tour');
 main().catch(e => { console.error(e); clearInterval(S.iv); $('#stat').textContent = 'Something failed while loading. Reload the page to try again. (' + e.message + ')'; });
-window.__walk = { walkTo, stick, route, S, pos, W, lib, site, q, ENT, goHome, goRoom, goCorridor, goClub, goPlace, setTime, R, keys, act, step, render, sheet, ride, stairs, applyLight, findTarget, label, drawMap, THREE, cam, camO, tex }; // used by tests
+window.__walk = { walkTo, stick, route, S, pos, W, lib, site, q, ENT, goHome, goRoom, goCorridor, goClub, goPlace, setTime, R, keys, act, step, render, sheet, ride, stairs, applyLight, findTarget, label, drawMap, THREE, cam, camO, tex, govern, frame: d => { for (let i = 0; i < 4; i++) step(d / 4); W.update(d, S.mode === 'in' ? pos : null, S.room); tick++; draw(); } }; // used by tests
