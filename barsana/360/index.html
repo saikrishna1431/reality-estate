@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Barsana home tour</title>
+<meta name="claude:search" content="A photoreal 360 degree tour of a four bedroom home, in a test version with the main rooms. Tap the floor markers, room list or floor plan to move between the living room, dining, kitchen, pooja, home theatre, bedrooms and sit-out. Furniture, finishes and views are illustrative.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1a16">
+<style>
+:root{--ink:#1d1a16;--paper:#f6f1e8;--gold:#d9a95c;--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}canvas:active{cursor:grabbing}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#spots{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.spot{position:absolute;left:0;top:0;width:76px;height:76px;margin:-38px 0 0 -38px;pointer-events:auto;touch-action:none;will-change:transform}
+.spot i{position:absolute;left:14px;top:22px;width:48px;height:32px;border-radius:50%;border:3px solid #fff;background:#ffffff40;box-shadow:0 1px 8px #0008}
+.spot i::after{content:"";position:absolute;inset:7px 11px;border-radius:50%;background:#fff}
+.spot span{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);white-space:nowrap;padding:4px 11px;border-radius:14px;background:#1d1a16d9;font-size:14px}
+.spot:hover i{background:#ffffff80}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--b));display:flex;gap:10px;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#bar>*{pointer-events:auto}.pill{min-height:48px;padding:0 18px;border-radius:24px;background:#1d1a16e0;font-weight:500;display:flex;align-items:center;gap:10px}
+#where{max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill svg{width:20px;height:20px;flex:none}
+#mini{width:132px;padding:8px;border-radius:14px;background:#1d1a16e0}#mini svg{display:block;width:100%;height:auto}
+#sheet{position:fixed;inset:auto 0 0 0;max-height:86%;overflow:auto;overscroll-behavior:contain;background:var(--ink);border-radius:20px 20px 0 0;padding:18px 18px calc(20px + var(--b));transform:translateY(102%);visibility:hidden;transition:transform .3s,visibility .3s}
+#sheet.on{transform:none;visibility:visible}#sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}h1{font-size:22px;font-weight:600;margin:0}#kind{margin:2px 0 0;color:#cfc6b8;font-size:15px}
+#x{width:48px;height:48px;margin:-8px;font-size:28px;line-height:1}#body{display:grid;gap:20px}#plan svg{display:block;width:100%;height:auto;max-height:56vh}
+#homes{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 18px;padding:2px 18px}#homes:empty{display:none}#homes button{flex:none;white-space:nowrap}#list{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}#homes button,#list button{min-height:44px;padding:0 16px;border-radius:22px;background:#3a342c}#homes [aria-current=true],#list [aria-current=true]{background:var(--paper);color:var(--ink)}
+.fine{margin:18px 0 0;color:#cfc6b8;font-size:14px;max-width:70ch}.fine a{color:inherit}.fine summary{cursor:pointer;padding:10px 0}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;background:var(--ink);transition:opacity .6s;padding:24px}#load.done{opacity:0;pointer-events:none}#load b{font-size:28px;font-weight:600}#load p{margin:0;color:#cfc6b8;max-width:34ch}
+#hint{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:9px 16px;border-radius:20px;background:#1d1a16e0;font-size:15px;transition:opacity .5s;pointer-events:none;width:max-content;max-width:calc(100% - 24px);text-align:center}#hint.off{opacity:0}
+.rm{fill:#4a4238;stroke:#cfc6b8;stroke-width:.05}.out{fill:#343a30}.dot{fill:var(--paper);cursor:pointer}.dot.on{fill:var(--gold)}.cone{fill:var(--gold);opacity:.45}.hit{fill:transparent;cursor:pointer}.lab{fill:#f6f1e8;font-size:.62px;text-anchor:middle;pointer-events:none}
+@media(min-width:800px){#sheet{inset:0 0 0 auto;width:min(860px,72%);max-height:none;border-radius:20px 0 0 20px;transform:translateX(102%)}#body{grid-template-columns:1.25fr 1fr}#plan svg{max-height:74vh}#mini{width:190px}}
+@media(max-height:480px){#mini{width:96px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="360 degree view of the room. Drag or use the arrow keys to look around."></canvas>
+<div id="spots"></div>
+<div id="hint">Drag to look around. Tap a white circle to walk there.</div>
+<div id="bar"><button class="pill" id="open"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span id="where">Rooms</span></button><button id="mini" aria-label="Open the floor plan"></button></div>
+<div id="sheet" role="dialog" aria-label="Rooms and floor plan"><header><div><h1 id="title"></h1><p id="kind"></p></div><button id="x" aria-label="Close">×</button></header><div id="homes"></div><div id="body"><div id="plan"></div><div><div id="list"></div><p class="fine">Test version: 13 of the 22 viewpoints. Dressing rooms, bathrooms, balcony, utility and helper room are still being made.</p><p class="fine">Unofficial visualisation. The layout follows the floor plan. Furniture, finishes, ceiling heights and the view outside are illustrative and are not part of any offer.</p><p class="fine">Models: Amazon Berkeley Objects (CC BY 4.0), Poly Haven (CC0). Cinema picture: NASA, ESA, CSA, STScI.</p><details class="fine"><summary>More credits</summary><p>Other models, CC BY 4.0, adapted: Tree For Games by Daniel Gryningstjerna, Realistic Tree Vol.2 by aliyeredon, Realistic Tree Vol.1 by aliyeredon, Date Palm by evolveduk, Realistic Palm Tree Model vol.1 by aliyeredon, Low Poly Shrub by Chanti, Laurel Bush by SCADL & Co, Violet Bush by SCADL & Co, Bamboo Bush by sujirour, Palm Plant by SomeKevin, Flowers by rahumbarger27, Potted Plant by Gonçalo Miranda, Potted Plant by laanita, Potted Monstera Deliciosa Mid-Century by Pandurus, Tall Potted House Plant by DevonCarlson, Modern  Sofa by 3dimentionalben, Sofa by GreenG, Sofa Web by afernandezdelara, Modern Couch by Tiago Lopes, Lounger Armchair by Nikolay Kudrin, Leather armchair/ Coffee table/ Floorlamp by YJ_, Messy bed 2.0 (with wall mounted backboard) by thethieme, Treadmill Machine by Sousinho, treadmill ProForm by e-restrepo1114, Gym Multiple by Francesco Coldesina, Gym Weights - Game Asset by maddhattpatt, Squat Rack With Bar by Sousinho, Bench Press by MH, Stationary Bike by Francesco Coldesina, Kettlebell by Marcin.Kwiatkowski, Yoga Mat by Jeremy E. Grayson, Punching Bag by Blender Artist, Rubber Weights in a Barbell by juliorodrigues, Pool Table by EpicRatt, Table Tennis Table by Diccbudd, Foosball Table by owestgate, Low poly cinema chair. by Batuhan13, Deck Chair by Ruslan Malovsky, Floating Parasol Sunshade Patio Umbrella by k3v1nc0, Bar stool by Zhmyhers, Leather High Bar Stool by Nosakhae, Office Chair Modern by thethieme, Commercial Coffee Machine by M.Reslan, Classic Park Bench (Low Poly) by Berk Gedik, 2015 Hyundai Tucson by razor24, 2011 Dacia (Renault) Duster by razor24, 2015 Audi Q7 by razor24, Chevrolet Malibu Premier 2022 by Type_S, Basketball Hoop by paethon.</p></details></div></div></div>
+<div id="load" role="status"><b></b><p id="msg">Opening the tour</p></div>
+<script src="three.min.js"></script>
+<script src="data.js"></script>
+<script>
+{
+  const $ = i => document.getElementById(i), D = Math.PI / 180, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let T = TOURS[0], by = {};
+  const c = $('c'), R = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance' }), S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .1, 100), g = new THREE.SphereGeometry(20, 96, 64); g.scale(-1, 1, 1);
+  const ball = o => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })); m.rotation.y = -Math.PI / 2; m.renderOrder = o; m.visible = false; S.add(m); return m; }, A = ball(0), B = ball(1);
+  const big = R.capabilities.maxTextureSize >= 5120 && !(navigator.deviceMemory < 3);
+  let yaw = 0, pitch = -.06, vy = 0, vp = 0, fov = 72, cur = null, dirty = true, fade = 0, zoom = 0, tok = 0; const P = new Map(), marks = [];
+  /* pictures: a small one shows at once, the sharp one follows; only the room you are in stays in graphics memory */
+  const img = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = u; });
+  const file = (id, q) => `p/${T.id}/${id}${q ? (big ? '' : '_m') : '_s'}.jpg`, ahead = new Map();
+  const get = (id, q) => { const u = file(id, q); if (!ahead.has(u)) ahead.set(u, img(u).catch(e => { ahead.delete(u); throw e; })); return ahead.get(u); };
+  const tex = i => { const t = new THREE.Texture(i); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; R.initTexture(t); return t; };
+  const put = (m, t) => { m.material.map?.dispose(); m.material.map = t; m.material.needsUpdate = true; m.visible = true; dirty = true; };
+  const trim = keep => { for (const u of [...ahead.keys()]) if (!keep.some(k => u === file(k, 0) || u === file(k, 1))) ahead.delete(u); };
+  async function go(id, look, walk) {
+    if (id === cur && $('load').classList.contains('done')) return; const me = ++tok, s = by[id]; let i, sharp = true;
+    const full = get(id, 1); full.catch(() => { }); const quick = await Promise.race([full.then(() => 1, () => 0), new Promise(r => setTimeout(r, 120, 0))]);
+    try { i = quick ? await full : (sharp = false, await get(id, 0)); } catch { if (me === tok) { say('This picture did not load. Please check the connection and tap again.'); } return; }
+    if (me !== tok) return; if (fade) finish();
+    put(B, tex(i)); B.material.opacity = 0; fade = .001; zoom = walk && !still ? 1 : 0; cur = id; if (look != null) { pend = [-look * D, -.06]; } ui();
+    if (!sharp) full.then(j => { if (me === tok) { const w = () => { if (me !== tok) return; if (fade) return setTimeout(w, 60); put(A, tex(j)); }; w(); } }, () => { });
+    const near = s.to.map(t => t[0]); trim([id, ...near]); full.then(async () => { for (const n of near) { if (me !== tok) return; await get(n, 0).catch(() => { }); } for (const n of near.slice(0, 3)) { if (me !== tok) return; await fetch(file(n, 1)).then(r => r.blob()).catch(() => { }); } }, () => { });
+  }
+  let pend = null; const finish = () => { A.material.map?.dispose(); A.material.map = B.material.map; A.material.needsUpdate = true; A.visible = true; B.material.map = null; B.visible = false; fade = 0; zoom = 0; dirty = true; };
+  let ht; const say = t => { $('hint').textContent = t; $('hint').classList.remove('off'); clearTimeout(ht); ht = setTimeout(() => $('hint').classList.add('off'), 6000); };
+  /* floor markers */
+  const v = new THREE.Vector3(), place = () => { const w = innerWidth, h = innerHeight; for (const m of marks) { v.copy(m.p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15 && !fade; m.b.style.visibility = on ? 'visible' : 'hidden'; if (on) m.b.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; } };
+  const ui = () => { const s = by[cur]; $('where').textContent = s.n; $('spots').replaceChildren(); marks.length = 0;
+    for (const [id, x, y] of s.to) { const b = document.createElement('button'); b.className = 'spot'; b.innerHTML = '<i></i><span></span>'; b.lastChild.textContent = by[id].n; b.setAttribute('aria-label', 'Go to ' + by[id].n); let dx = x - s.x, dy = y - s.y, d = Math.hypot(dx, dy), k = Math.min(1, 4.6 / d); marks.push({ b, p: new THREE.Vector3(dx * k, -1.38, dy * k) });
+      const a = Math.atan2(dx, -dy) / D; b.onclick = () => { if (!moved) { turn = -a * D; go(id, null, 1); } }; hook(b); $('spots').append(b); }
+    document.querySelectorAll('.dot').forEach(e => e.classList.toggle('on', e.dataset.id === cur)); document.querySelectorAll('#list button').forEach(e => e.setAttribute('aria-current', e.dataset.id === cur)); dirty = true; };
+  let turn = null, moved = false;
+  /* drag, pinch, wheel and keys; a drag may also start on a marker */
+  const dist = 7; let sx = 0, sy = 0;
+  const hook = e => { e.addEventListener('pointerdown', down); e.addEventListener('pointermove', move); for (const k of ['pointerup', 'pointercancel']) e.addEventListener(k, up); };
+  function down(e) { P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) { sx = e.clientX; sy = e.clientY; moved = false; } vy = vp = 0; turn = null; if (e.currentTarget === c) c.setPointerCapture(e.pointerId); }
+  function move(e) { const o = P.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY]; if (Math.hypot(n[0] - sx, n[1] - sy) > dist && !moved) { moved = true; if (e.currentTarget !== c) e.currentTarget.setPointerCapture(e.pointerId); }
+    if (P.size === 2) { moved = true; const q = [...P.entries()].find(k => k[0] !== e.pointerId)[1], d = p => Math.hypot(p[0] - q[0], p[1] - q[1]); fov = Math.min(88, Math.max(34, fov * d(o) / Math.max(20, d(n)))); }
+    else { const k = cam.fov / innerHeight * D; vy = (n[0] - o[0]) * k; vp = (n[1] - o[1]) * k; yaw += vy; pitch += vp; } P.set(e.pointerId, n); dirty = true; }
+  function up(e) { P.delete(e.pointerId); }
+  hook(c); addEventListener('blur', () => P.clear());
+  c.addEventListener('wheel', e => { e.preventDefault(); fov = Math.min(88, Math.max(34, fov + e.deltaY * .04)); dirty = true; }, { passive: false });
+  addEventListener('keydown', e => { if (e.key === 'Escape') return sheet(false); const k = { ArrowLeft: [.12, 0], ArrowRight: [-.12, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key]; if (k && !$('sheet').classList.contains('on')) { yaw += k[0]; pitch += k[1]; turn = null; dirty = true; e.preventDefault(); } });
+  /* floor plan */
+  const plan = names => { const [x, y, w, h] = T.box; return `<svg viewBox="${x} ${y} ${w} ${h}" role="img" aria-label="Floor plan, north is up">` + T.rooms.map(r => r.r.map(q => `<rect class="rm${r.o ? ' out' : ''}" x="${q[0]}" y="${q[1]}" width="${(q[2] - q[0]).toFixed(3)}" height="${(q[3] - q[1]).toFixed(3)}"/>`).join('')).join('') + '<path class="cone"/>' + (names ? T.stops : []).concat(names ? [] : [{ id: '', x: 0, y: 0 }]).map(s => `<circle class="dot" data-id="${s.id}" cx="${s.x}" cy="${s.y}" r="${names ? .3 : .6}"/>` + (names ? `<circle class="hit" data-id="${s.id}" cx="${s.x}" cy="${s.y}" r=".95"/>` : '')).join('') + (names ? T.labels.map(l => `<text class="lab" x="${l[1]}" y="${l[2]}">${l[0]}</text>`).join('') : '') + '</svg>'; };
+  let cones = [];
+  $('plan').onclick = e => { const id = e.target.dataset.id; if (id) { sheet(false); go(id, by[id].a); } };
+  /* one home at a time: its plan, its room list, its first picture */
+  const enter = (h, stop) => { T = h; by = Object.fromEntries(T.stops.map(s => [s.id, s])); cur = null; $('mini').innerHTML = plan(false); $('plan').innerHTML = plan(true); cones = [...document.querySelectorAll('.cone')]; $('title').textContent = T.n; $('kind').textContent = T.t;
+    $('list').replaceChildren(...T.stops.map(s => { const b = document.createElement('button'); b.textContent = s.n; b.dataset.id = s.id; b.onclick = () => { sheet(false); go(s.id, s.a); }; return b; }));
+    document.querySelectorAll('#homes button').forEach(b => b.setAttribute('aria-current', b.dataset.id === T.id)); const s = by[stop] ?? by[T.first]; go(s.id, s.a); return s; };
+  if (TOURS.length > 1) $('homes').append(...TOURS.map(h => { const b = document.createElement('button'); b.textContent = h.s; b.dataset.id = h.id; b.onclick = () => { if (h !== T) { sheet(false); enter(h); say(h.n + ', ' + h.t); } }; return b; }));
+  const sheet = on => { $('sheet').classList.toggle('on', on); (on ? $('x') : c).focus({ preventScroll: true }); }; $('open').onclick = $('mini').onclick = () => sheet(true); $('x').onclick = () => sheet(false);
+  /* drawing: only when something changed */
+  const size = () => { R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; dirty = true; }; addEventListener('resize', size); size();
+  c.addEventListener('webglcontextlost', e => e.preventDefault()); c.addEventListener('webglcontextrestored', () => { for (const m of [A, B]) if (m.material.map) m.material.map.needsUpdate = true; dirty = true; });
+  let last = performance.now(); const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!P.size && Math.abs(vy) + Math.abs(vp) > .0002) { yaw += vy; pitch += vp; const f = Math.exp(-dt * 5); vy *= f; vp *= f; dirty = true; }
+    if (turn != null) { let d = Math.atan2(Math.sin(turn - yaw), Math.cos(turn - yaw)); const k = still ? 1 : 1 - Math.exp(-dt * 6); yaw += d * k; pitch += (-.06 - pitch) * k; if (Math.abs(d) < .004) turn = null; dirty = true; }
+    pitch = Math.min(1.3, Math.max(-1.3, pitch));
+    if (fade) { if (pend && fade >= .5 || pend && !A.visible) { [yaw, pitch] = pend; vy = vp = 0; pend = null; } fade = still ? 1 : Math.min(1, fade + dt * 1.9); B.material.opacity = pend == null && !zoom ? fade : fade * fade * (3 - 2 * fade); dirty = true; if (fade === 1) { if (pend) { [yaw, pitch] = pend; pend = null; } finish(); $('load').classList.add('done'); } }
+    if (!dirty) return; dirty = false; const f = innerWidth < innerHeight ? Math.min(112, fov * 1.3) : fov * .9; cam.fov = f * (zoom ? 1 - .16 * Math.sin(Math.PI * fade) : 1); cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0, 'YXZ'); cam.updateMatrixWorld(); R.render(S, cam); place();
+    if (cur) { const s = by[cur], md = $('mini').querySelector('.dot'); md.setAttribute('cx', s.x); md.setAttribute('cy', s.y); md.classList.add('on'); const a = -yaw, q = .55, r = 2.4, p = t => `${(s.x + Math.sin(t) * r).toFixed(2)} ${(s.y - Math.cos(t) * r).toFixed(2)}`; for (const e of cones) e.setAttribute('d', `M${s.x} ${s.y}L${p(a - q)}A${r} ${r} 0 0 1 ${p(a + q)}Z`); } };
+  requestAnimationFrame(loop); const [hh, hs] = location.hash.slice(1).split('/'), home = TOURS.find(h => h.id === hh) ?? T, first = enter(home, hs); document.querySelector('#load b').textContent = home.n; $('msg').textContent = 'Opening the ' + first.n.toLowerCase(); setTimeout(() => $('hint').classList.add('off'), 9000);
+}
+</script>
+</body>
+</html>

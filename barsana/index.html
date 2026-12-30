@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-packed="1">
+<head>
+<meta charset="utf-8">
+<title>12 Banjara, 4 BHK homes in 3D</title>
+<meta name="description" content="Walk through a luxury 4 BHK building on Road No. 12, Banjara Hills, Hyderabad, in 3D: eight furnished home types, every floor, shared rooms, terrace and gardens. Unofficial reconstruction from a brochure; estimates are labelled.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view. Click or tap the floor to walk, drag to look around."></canvas>
+
+<section id="start" aria-labelledby="h">
+  <svg id="plan" aria-hidden="true"></svg>
+  <div class="intro">
+    <h1 id="h">Walk through 12 Banjara</h1>
+    <p>Step into a furnished 4 BHK home, ride the lift to any floor, visit the pool, gym and lounges, and go up to the terrace.</p>
+    <div class="go"><button id="goApt" class="pic" data-pic="home" disabled>See a 4 BHK home</button><button id="goSite" class="pic" data-pic="site" disabled>Walk around outside</button><button id="goGym" class="pic" data-pic="gym" disabled>Visit the gym</button><button id="goTour" class="pic" data-pic="tour" disabled>Take a guided tour</button></div>
+    <div id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="stat" role="status">Loading the plan</p>
+    <p class="fine">You start in home 502, 5,049 sq ft, 4 BHK with home theatre. Room layouts come from the printed plans. Shared rooms, terrace, facade, grounds, furniture, finishes and heights are estimates.</p>
+    <p class="fine">Unofficial reconstruction from the project brochure. Not affiliated with, or approved by, the developer or architect. Not for purchase decisions.</p>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <header id="room"><b id="rn"></b><span id="rd"></span><em id="rs"></em></header>
+  <canvas id="map" width="360" height="360" role="button" tabindex="0" aria-label="Mini map. Tap a room to go there."></canvas>
+  <nav id="bar">
+    <button id="bPlaces" class="pri">Places</button><button id="bFloors">Floors</button><button id="bMeas" aria-pressed="false">Measure</button><button id="bBlue">Blueprint</button><button id="bTour">Tour</button>
+    <div class="seg" id="tod" role="group" aria-label="Time of day"></div>
+    <button id="bLamp" class="x" aria-pressed="false">Lights</button>
+    <button id="bStyle">Style</button>
+    <button id="bMore">More</button>
+    <button id="bHelp" aria-label="How to move">?</button>
+  </nav>
+  <div id="dot" aria-hidden="true"></div>
+  <button id="act" hidden></button>
+  <div id="toast" role="status" hidden></div>
+  <div id="mlabels" aria-hidden="true" hidden></div>
+  <div id="mlabel" hidden></div>
+  <section id="minfo" aria-label="Measurements" hidden><div class="rows"></div><div class="tb"><button id="mPlan">Blueprint</button><button id="mLive" aria-pressed="true">Live</button><button id="mClose">Close</button></div></section>
+  <div id="help" role="dialog" aria-label="How to move" hidden></div>
+  <div id="stat2" role="alert" hidden><p>The 3D view stopped because this device ran short of graphics memory.</p><button class="pri" onclick="location.reload()">Start again in light mode</button></div>
+  <button id="bFull" hidden>Full screen</button>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="tour" hidden><span></span><div class="tb"><button id="tBack">Back</button><button id="tHold">Pause</button><button id="tNext" class="pri">Next</button><button id="tStop">Stop</button></div></div>
+  <div id="fps" hidden></div>
+  <div id="fade" aria-hidden="true"></div>
+</div>
+
+<aside id="sheet" hidden aria-live="polite"><header><h2></h2><button id="sx" aria-label="Close">Close</button></header><div id="sb"></div></aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
