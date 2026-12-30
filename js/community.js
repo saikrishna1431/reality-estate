@@ -78,6 +78,7 @@ gl_FragColor=vec4(c,1.);}
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
 vec2 su=(vG+o)/sz;su.y=1.-su.y;vec3 k=smoothstep(.3,.7,texture2D(sp,su).rgb);k.b=texture2D(sp,su).b;float n1=texture2D(tN,vG/170.).r,n2=texture2D(tN,vG/23.).g;
 vec3 g=mix(texture2D(tG,vG/2.3).rgb,texture2D(tG,vG.yx/7.1).rgb,.45)*(.62+.8*mix(n1,n2,.4));g=mix(g,g*vec3(1.35,1.12,.7),smoothstep(.5,.8,n1)*.7);
+{float n3=texture2D(tN,vG/6.3).b,n4=texture2D(tN,vG.yx/1.7).r;g*=(.75+.52*n3)*(.7+.62*n4);g*=mix(vec3(.88,1.,.86),vec3(1.12,1.02,.94),n3);} /* clumps and thin spots, so lawns do not look painted from further away */
 ${L.main}
 vec3 e=mix(texture2D(tE,vG/3.).rgb*2.2+vec3(.06,.045,.025),vec3(.24,.20,.13),.35)*(.7+.6*n2);
 vec3 a=texture2D(tA,vG/3.).rgb*(1.5+.7*n2);vec3 p=texture2D(tP,vG/1.9).rgb/mP*vec3(.40,.34,.27)*(.85+.3*n1);
