@@ -71,10 +71,10 @@ export class Space {
   t(n, srgb, s) { const t = this.tex.get(n, srgb, s); this.used.add(t); return t; }
   raw(u, srgb) { const t = this.tex.raw(u, srgb); this.used.add(t); return t; }
   patch(m, kind, room, glow) {
-    const U = this.U, P = this.probes[room] || this.first, sun = this.sun, relief = !this.lib.q.low; m.userData.room = this.probes[room] ? room : this.first.k; m.envMap = P.rt?.texture || this.lib.neutral.texture; m.envMapIntensity = 1;
+    const gain = this.bright?.[room] || 1, U = this.U, P = this.probes[room] || this.first, sun = this.sun, relief = !this.lib.q.low; m.userData.room = this.probes[room] ? room : this.first.k; m.envMap = P.rt?.texture || this.lib.neutral.texture; m.envMapIntensity = 1;
     m.defines = { ...(m.defines || {}), ...(kind === 'map' ? { LMAP: 1 } : {}), ...(sun ? { HASUN: 1 } : {}), ...(relief ? { RELIEF: 1 } : {}), ...(glow != null ? { GLOW: glow.toFixed(3) } : {}) };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U, { pMin: { value: P.wmin }, pMax: { value: P.wmax }, pPos: { value: P.wpos } });
+      Object.assign(s.uniforms, U, { pMin: { value: P.wmin }, pMax: { value: P.wmax }, pPos: { value: P.wpos }, rG: { value: gain } });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 uniform vec3 w0,w1,w2,uMv; varying vec3 vWP; varying float vLY;
 #ifdef LMAP
@@ -100,7 +100,7 @@ vB+=w1*uMv.y*l1*l1;
  vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec`);
       const maps = THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 w0,w1,w2,uM,pMin,pMax,pPos; uniform float uLamp; varying vec3 vWP; varying float vLY;
+uniform vec3 w0,w1,w2,uM,pMin,pMax,pPos; uniform float uLamp,rG; varying vec3 vWP; varying float vLY;
 #ifdef LMAP
 uniform sampler2D L0,L2; varying vec2 vL;
 #ifdef HASUN
@@ -120,7 +120,7 @@ vec3 bk=vB;
 #if defined(RELIEF)&&defined(USE_NORMALMAP_TANGENTSPACE)&&defined(USE_ENVMAP)
 {vec3 r0=getIBLIrradiance(nonPerturbedNormal),r1=getIBLIrradiance(geometryNormal);float d0=dot(r0,vec3(1.))+1e-4,d1=dot(r1,vec3(1.));bk*=clamp(d1/d0,.55,1.5)*clamp(.35+.65*pow(max(dot(nonPerturbedNormal,geometryNormal),0.),3.),.4,1.);}
 #endif
-irradiance+=PI*bk;
+irradiance+=PI*rG*bk;
 ` + maps).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #ifdef GLOW
 totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*smoothstep(GLOW-.03,GLOW+.03,vLY));
@@ -157,11 +157,12 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
       const P = this.probes[k] = { k, min: vec(a, 0, c), max: vec(b, k.startsWith('toilet') ? 2.45 : r.h || D.H, d), pos: vec(px, 1.45, pz), wmin: vec(0, 0, 0), wmax: vec(0, 0, 0), wpos: vec(0, 0, 0), rt: null }; if (r.area > big) { big = r.area; this.first = P; }
     }
     if (this.id === 'K') this.probes.dining.pos.set(5.9, 1.45, 5.0); if (this.probes.living) this.first = this.probes.living; this.place(0, 0);
+    this.bright = {}; for (const [, m, r] of D.arch) if (m === 'bathwall' && this.probes[r] && this.probes[r] !== this.first) this.bright[r] = 1.5; /* rooms clad in marble came out of the light bake too dim */ for (const k of ['helper', 'store', 'th']) if (this.probes[k]) this.bright[k] = 1.7;
     for (const [k, m, r] of D.arch) {
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(g(k + 'p'), 3)); G.setAttribute('normal', v3n(g(k + 'n'))); G.setAttribute('uv', new THREE.BufferAttribute(g(k + 'u'), 2)); G.setAttribute('aL', new THREE.BufferAttribute(g(k + 'l'), 2, true)); G.setIndex(new THREE.BufferAttribute(g(k + 'i'), 1));
       const me = new THREE.Mesh(G, this.surf(m, 'map', r)); me.userData.mat = m; S.add(me); this.pick.push(me); if (m === 'mirror') this.mirrorFrom(G, r);
     }
-    const piv = {}; for (const d of D.doors) { // every leaf hangs on a pivot at its hinge, or slides
+    const piv = {}; for (const d of D.doors) { if (d.go === null) delete d.go; /* an ordinary inner door leads nowhere special: without this, tap to walk stopped at closed doors */ // every leaf hangs on a pivot at its hinge, or slides
       const p = new THREE.Group(); p.position.set(d.hinge[0], 0, d.hinge[1]); S.add(p); piv[d.id] = p; const c = d.ax === 'y' ? [0, d.dir] : [d.dir, 0], o = d.ax === 'y' ? [d.into, 0] : [0, d.into], th = Math.atan2(c[0] * o[1] - c[1] * o[0], c[0] * o[0] + c[1] * o[1]); this.doors.push({ ...d, sp: this, c, th, pivot: p, t: 0, target: 0, room: '' });
     }
     for (const [k, m, r, door] of D.soft) {
@@ -189,7 +190,26 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
     for (let i = 0; i < p.count; i += 4) { const B = new THREE.Box3(); for (let k = 0; k < 4; k++) B.expandByPoint(vec(0, 0, 0).fromBufferAttribute(p, i + k)); const N = vec(0, 0, 0).fromBufferAttribute(n, i).normalize(); if (Math.abs(N.y) > .5) continue; const c = B.getCenter(vec(0, 0, 0)), k = [N.x.toFixed(0), N.z.toFixed(0), c.dot(N).toFixed(2)].join(); if (by[k]) by[k].B.union(B); else by[k] = { N, B }; }
     for (const { N, B } of Object.values(by)) { const c = B.getCenter(vec(0, 0, 0)), s = B.getSize(vec(0, 0, 0)), w = Math.max(s.x, s.z), h = s.y; if (w * h > .2) this.mirrors.push({ room, c, N, w, h }); }
   }
-  enableMirrors(px) { for (const m of this.mirrors || []) { if (m.obj) continue; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: px, textureHeight: Math.max(64, Math.round(px * m.h / m.w)), clipBias: .001, color: 0xe6ebea }); r.position.copy(m.c).addScaledVector(m.N, .004); r.lookAt(r.position.clone().add(m.N)); r.visible = false; m.obj = r; this.group.add(r); } }
+  // Real mirrors.  Only the part of the view that the mirror fills is drawn, so a small picture is sharp and cheap; it is redrawn every second frame, and hardly at all while the visitor stands still.
+  // most = largest room with real mirrors in square metres (phones: bathrooms only)
+  enableMirrors(px, most = 1e9) {
+    const v = vec(0, 0, 0), eye = new THREE.PerspectiveCamera(); eye.layers.enable(1);
+    for (const m of this.mirrors || []) {
+      if (m.obj || this.D.rooms[m.room]?.area > most) continue; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: px, textureHeight: Math.max(64, Math.round(px * m.h / m.w)), clipBias: .001, color: 0xe6ebea, multisample: this.lib.q.low ? 0 : 4 }); r.position.copy(m.c).addScaledVector(m.N, .004); r.lookAt(r.position.clone().add(m.N)); r.visible = false; const f = r.onBeforeRender, last = new THREE.Matrix4(); m.n = 0;
+      r.onBeforeRender = (R, s, cam) => {
+        const n = m.n++, st = this.doors.reduce((a, d) => a + d.t, this.U.w0.value.x + 7 * this.U.w2.value.x), same = m.st === st && last.equals(cam.matrixWorld); if (n > 2 && (same ? n % 12 : n % 2)) return; last.copy(cam.matrixWorld); m.st = st;
+        let x0 = 1, x1 = -1, y0 = 1, y1 = -1; for (const a of [-.5, .5]) for (const b of [-.5, .5]) { v.set(a * m.w, b * m.h, 0).applyMatrix4(r.matrixWorld).applyMatrix4(cam.matrixWorldInverse); if (v.z > -.05) { x0 = y0 = -1; x1 = y1 = 1; break; } v.applyMatrix4(cam.projectionMatrix); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+        x0 = Math.max(-1, x0 - .02); y0 = Math.max(-1, y0 - .02); x1 = Math.min(1, x1 + .02); y1 = Math.min(1, y1 + .02); if (x1 - x0 < .01 || y1 - y0 < .01) return;
+        eye.far = cam.far; eye.matrixWorld.copy(cam.matrixWorld); eye.projectionMatrix.copy(cam.projectionMatrix); const e = eye.projectionMatrix.elements, w = (x1 - x0) / 2, h = (y1 - y0) / 2; e[8] = (e[8] + (x0 + x1) / 2) / w; e[9] = (e[9] + (y0 + y1) / 2) / h; e[0] /= w; e[5] /= h;
+        const b = s.background; s.background = (this.back ??= new THREE.Color()).setRGB(...(this.sky || [.5, .55, .6])); /* windows in a mirror show sky, not black */ const D = this.doors.filter(d => d.room === m.room), off = []; if (D.length && !D.some(d => d.t > 0)) for (const o of m.far ??= this.away(m.room)) if (o.visible) { o.visible = false; off.push(o); } /* door shut: what lies outside this room cannot be in the picture */ f.call(r, R, s, eye); for (const o of off) o.visible = true; s.background = b;
+      };
+      m.obj = r; this.group.add(r);
+    }
+  }
+  // everything that does not touch the room
+  away(k) { const P = this.probes[k], A = P.min.clone().addScalar(-.3), B = P.max.clone().addScalar(.3), b = new THREE.Box3(), room = new THREE.Box3(A, B); return this.group.children.filter(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position) return false; o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); o.updateMatrix(); return !b.copy(o.geometry.boundingBox).applyMatrix4(o.matrix).intersectsBox(room); }); }
+  // the mirrors of the room the visitor is in; phones give the memory back on leaving
+  showMirrors(room) { for (const m of this.mirrors || []) if (m.obj) { const on = m.room === room; if (m.obj.visible && !on && this.lib.q.low) { m.obj.getRenderTarget().dispose(); m.n = 0; } m.obj.visible = on; } }
   // Unseen covers over the outer openings: the open sides of balconies and the windows.  The rooms are built without outside faces, so when the visitor
   // stands on a balcony these covers keep the other rooms out of the picture and the outside of the building shows there instead (see render() in main.js).
   covers() {
