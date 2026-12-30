@@ -282,22 +282,26 @@ function step(dt) {
   if (vel.lengthSq() > .001 || S.tour) doorways(); S.vy -= 9.8 * dt; S.h += S.vy * dt; if (S.h < 0) { S.h = 0; S.vy = 0; } if (S.bob && vel.length() > .3) bob += dt * vel.length() * 4.2; if (S.tour) tickTour(dt);
 }
 // from inside a home the corridor is drawn only where the front door is, so it cannot show through a window
-function drawInside() {
-  const c = W.cor, h = W.homeSp, d = c && h && W.home.kind === 'home' && W.roomAt(pos.x, pos.z)?.tag === 'home' && W.mainDoor(W.home.i); if (!d) return R.render(W.scene, cam);
+let tagIn = ''; /* doorways belong to no room: there the last room counts */ function drawInside() {
+  const c = W.cor, h = W.homeSp, d = c && h && W.home.kind === 'home' && (tagIn = W.roomAt(pos.x, pos.z)?.tag ?? tagIn) === 'home' && W.mainDoor(W.home.i); if (!d) return R.render(W.scene, cam);
   const t = d.t, w = d.sp.seg(d); d.t = 0; const q = d.sp.seg(d); d.t = t; let x0 = 1, y0 = 1, x1 = -1, y1 = -1; for (const s of [w, q]) for (const [x, z] of [[s[0], s[1]], [s[2], s[3]]]) for (const ox of [-.3, .3]) for (const oz of [-.3, .3]) for (const y of [-.05, 2.6]) { V.set(x + ox, y, z + oz).applyMatrix4(cam.matrixWorldInverse); if (V.z > -.05) { V.z = -.05; V.x *= 4; V.y *= 4; } V.applyMatrix4(cam.projectionMatrix); x0 = Math.min(x0, V.x); x1 = Math.max(x1, V.x); y0 = Math.min(y0, V.y); y1 = Math.max(y1, V.y); }
   c.group.visible = false; R.render(W.scene, cam); c.group.visible = true; x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); if (x1 <= x0 || y1 <= y0) return;
   h.group.visible = false; const X = innerWidth / 2, Y = innerHeight / 2; R.setScissorTest(true); R.setScissor((x0 + 1) * X, (y0 + 1) * Y, (x1 - x0) * X, (y1 - y0) * Y); R.render(W.scene, cam); R.setScissorTest(false); h.group.visible = true;
 }
 let dN = 0, dF = 1; const GL = R.getContext(), depth = (n, f) => { dN = n; dF = f; GL.depthRange(n, f); }; { const s = R.shadowMap, f = s.render; s.render = (...a) => { GL.depthRange(0, 1); f.apply(s, a); GL.depthRange(dN, dF); }; } // shadows always use the full range
-const MW = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+const VB = new THREE.Box3(), MW = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 function render() {
   const a = S.mode === 'in', y = S.h + S.eye + (S.bob ? Math.sin(bob) * .018 : 0); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); cam.position.set(pos.x, a ? y : y + .02, pos.z); cam.updateMatrixWorld(); if (a) MW.multiplyMatrices(W.frame, cam.matrixWorld); else MW.copy(cam.matrixWorld); MW.decompose(camO.position, camO.quaternion, one); camO.updateMatrixWorld();
   for (const e of ENT) if (e.door) e.door.visible = !(a && (e.n ? W.b?.n === e.n : W.b?.id === e.id));
   let out = true; if (a) { fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); out = S.out || W.windows.some(w => fr.intersectsBox(w)); site.hide(W.b?.kind === 'club' ? { club: W.b.c.floors[W.f].id } : W.home ? { n: W.b.n, f: W.f, i: W.home.i } : null); }
+  // Where the outside of the own building can be in view (a balcony, mostly), the view outside comes first and the covers over the open sides hide the rooms behind them.
+  const own = a && W.facing(pos.x, pos.z); if (a) { const b = own && own.onBalcony(pos.x, pos.z, .45); if (b) { VB.min.set(b.bb[0] + own.ox - .13, .03, b.bb[1] + own.oz - .13).applyMatrix4(W.frame); VB.max.set(b.bb[2] + own.ox + .13, 1.3, b.bb[3] + own.oz + .13).applyMatrix4(W.frame); } site.face(own, b && W.b.kind !== 'club' ? VB : null); }
   R.clear();
+  const outside = () => { const p = camO.position; site.prepare(camO, R); site.focus(p.x, p.z, a ? 620 : q.span); site.view(camO, a); site.porch(camO.position); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = S.expO * (a ? 1.3 : 1 + .32 * site.adapt(camO, S.dt || .03)); R.render(site.scene, camO); R.toneMapping = THREE.AgXToneMapping; };
+  if (own && out) { depth(.5, 1); outside(); }
   // The room comes first and takes the front half of the depth range, so the view outside is only worked out where a window or balcony shows it; glass goes on top.
-  if (a) { W.detail(pos.x, pos.z); depth(0, .5); R.toneMappingExposure = S.exp; cam.layers.set(0); drawInside(); depth(.5, 1); }
-  if (out) { const p = camO.position; site.prepare(camO, R); site.focus(p.x, p.z, a ? 620 : q.span); site.view(camO, a); site.porch(camO.position); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = S.expO * (a ? 1.3 : 1 + .32 * site.adapt(camO, S.dt || .03)); R.render(site.scene, camO); R.toneMapping = THREE.AgXToneMapping; }
+  if (a) { W.detail(pos.x, pos.z); depth(0, .5); R.toneMappingExposure = S.exp; cam.layers.set(0); if (own) own.cover.visible = true; drawInside(); if (own) own.cover.visible = false; depth(.5, 1); }
+  if (out && !own) outside();
   if (a) { depth(0, .5); R.toneMappingExposure = S.exp; cam.layers.set(1); drawInside(); cam.layers.enable(0); } depth(0, 1);
   if (mP.length === 2) { V.copy(mP[0]).add(mP[1]).multiplyScalar(.5).project(a ? cam : camO); const e = $('#mlabel'); e.hidden = V.z > 1; const d = mP[0].distanceTo(mP[1]); e.textContent = `${d.toFixed(2)} m · ${ftin(d)}`; e.style.left = (V.x + 1) / 2 * innerWidth + 'px'; e.style.top = (1 - V.y) / 2 * innerHeight + 'px'; }
 }

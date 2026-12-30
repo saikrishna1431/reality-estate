@@ -174,7 +174,7 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
       const ms = b.a.groups.map(([mi, st, ct], gi) => { G.addGroup(st, ct, gi); return this.assetMat(id, b.a.mats[mi], mi, room, glow); });
       const me = new THREE.Mesh(G, ms); me.position.set(x, y, z); me.rotation.set(tilt * Math.PI / 180, a * Math.PI / 180, 0, 'YXZ'); me.scale.setScalar(s); me.userData.furn = id; S.add(me); this.pick.push(me); const L = this.lib.lod?.[id]; if (L) { G.computeBoundingSphere(); const c = G.boundingSphere; (this.far ??= []).push({ G, L, full: b, at: 0, x: x + c.center.x * s, z: z + c.center.z * s, r: c.radius * s }); }
     });
-    this.glazing(); this.signs(); this.col = D.col.filter(c => c[5] > .22 && c[4] < 1.7 && !(c[5] - c[4] < .02)); // rugs and lintels do not block
+    this.glazing(); this.covers(); this.signs(); this.col = D.col.filter(c => c[5] > .22 && c[4] < 1.7 && !(c[5] - c[4] < .02)); // rugs and lintels do not block
     S.traverse(o => { if (o.isMesh) { const l = [].concat(o.material); if (l.every(m => m.transparent)) o.layers.set(1); else if (l.some(m => m.transparent)) o.layers.enable(1); } }); /* layer 1 = seen through, drawn after the view outside */ await Promise.all(this.lmaps.map(t => t.ready)); this.lib.live.add(this); if (this.lib.light) this.setLight(this.lib.light); return this;
   }
   assetMat(id, q, mi, room, glow) {
@@ -190,6 +190,24 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
     for (const { N, B } of Object.values(by)) { const c = B.getCenter(vec(0, 0, 0)), s = B.getSize(vec(0, 0, 0)), w = Math.max(s.x, s.z), h = s.y; if (w * h > .2) this.mirrors.push({ room, c, N, w, h }); }
   }
   enableMirrors(px) { for (const m of this.mirrors || []) { if (m.obj) continue; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: px, textureHeight: Math.max(64, Math.round(px * m.h / m.w)), clipBias: .001, color: 0xe6ebea }); r.position.copy(m.c).addScaledVector(m.N, .004); r.lookAt(r.position.clone().add(m.N)); r.visible = false; m.obj = r; this.group.add(r); } }
+  // Unseen covers over the outer openings: the open sides of balconies and the windows.  The rooms are built without outside faces, so when the visitor
+  // stands on a balcony these covers keep the other rooms out of the picture and the outside of the building shows there instead (see render() in main.js).
+  covers() {
+    const D = this.D, P = [], I = [], add = (x0, z0, x1, z1, y0, y1) => { const n = P.length / 3; P.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }, at = (x, z) => { const k = this.roomAt(x + this.ox, z + this.oz); return k ? D.rooms[k].outdoor ? 2 : 1 : 0; }, OUT = .16;
+    const holes = [...D.open, ...D.doors].filter(o => o.p).map(o => o.ax === 'x' ? [o.a - .08, o.p[0] - .05, o.b + .08, o.p[1] + .05, true] : [o.p[0] - .05, o.a - .08, o.p[1] + .05, o.b + .08, false]); // doors and windows to a balcony stay open
+    this.open = Object.values(D.rooms).filter(r => r.outdoor);
+    for (const r of this.open) for (const p of r.rects ? r.rects.map(q => [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]) : [r.poly]) {
+      let ar = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; ar += a[0] * b[1] - b[0] * a[1]; }); const sg = Math.sign(ar), runs = p.map((a, i) => {
+        const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / .05)), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, nx = dz * sg, nz = -dx * sg, R = []; let s = -1; if (l < .02) return { R, l, a, dx, dz, nx, nz };
+        for (let k = 0; k <= n; k++) { const t = (k + .5) / n * l, free = k < n && [.06, .15, .28, .4, .55].every((o, j) => { const x = a[0] + dx * t + nx * o, z = a[1] + dz * t + nz * o; return !(j < 4 && at(x, z)) && !holes.some(h => h[4] === Math.abs(dx) > .7 && x > h[0] && x < h[2] && z > h[1] && z < h[3]); }); if (free && s < 0) s = k; if (!free && s >= 0) { R.push([s / n * l, k / n * l]); s = -1; } } return { R, l, a, dx, dz, nx, nz };
+      });
+      runs.forEach((e, i) => { const before = runs[(i + runs.length - 1) % runs.length], after = runs[(i + 1) % runs.length]; for (let [u, v] of e.R) { const cu = u < .01 && before.R.some(q => q[1] > before.l - .01), cv = v > e.l - .01 && after.R.some(q => q[0] < .01); u -= cu ? OUT : .03; v += cv ? OUT : .03; const X = t => e.a[0] + e.dx * t + e.nx * OUT, Z = t => e.a[1] + e.dz * t + e.nz * OUT; add(X(u), Z(u), X(v), Z(v), -.5, (r.h || D.H) + .5); for (const [t, c, d] of [[u, cu, -.1], [v, cv, .1]]) if (!c && at(e.a[0] + e.dx * (t + d) + e.nx * .1, e.a[1] + e.dz * (t + d) + e.nz * .1) !== 2 && (t > .05 && t < e.l - .05 || at(e.a[0] + e.dx * (t + d) - e.nx * .1, e.a[1] + e.dz * (t + d) - e.nz * .1) !== 2)) { const w = OUT - .007; add(X(t) - e.nx * w, Z(t) - e.nz * w, X(t), Z(t), -.5, (r.h || D.H) + .5); } /* closes the gap beside the wall, not where the next balcony carries on */ } });
+    }
+    for (const o of D.open) { if (!['window', 'slider', 'vent', 'glazing'].includes(o.kind)) continue; const x = o.ax === 'x', m = (o.a + o.b) / 2, side = g => { let k = 0; for (const u of [o.a + .1, m, o.b - .1]) for (const d of [.1, .3, .5]) { const c = g < 0 ? o.p[0] - d : o.p[1] + d; k = Math.max(k, x ? at(u, c) : at(c, u)); } return k; }, l = side(-1), h = side(1); if (l && h || !l && !h) continue; const c = l ? o.p[1] + .03 : o.p[0] - .03; x ? add(o.a - .05, c, o.b + .05, c, o.z0 - .05, o.z1 + .05) : add(c, o.a - .05, c, o.b + .05, o.z0 - .05, o.z1 + .05); }
+    if (!P.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setIndex(I); const m = this.cover = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); m.renderOrder = -100; m.visible = false; this.group.add(m);
+  }
+  // the balcony the visitor stands on, or is about to step onto
+  onBalcony(x, z, m = .45) { x -= this.ox; z -= this.oz; return this.open.find(r => x > r.bb[0] - m && x < r.bb[2] + m && z > r.bb[1] - m && z < r.bb[3] + m); }
   glazing() {
     const D = this.D, W = {}, add = (room, x0, z0, x1, z1, y0, y1) => (W[room] ??= []).push([x0, z0, x1, z1, y0, y1]); const F = {};
     for (const o of D.open) {
