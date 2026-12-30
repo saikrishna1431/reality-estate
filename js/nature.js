@@ -6,6 +6,9 @@ import { pack } from './pak.js';
 const RND = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const WIND = 'uniform float uT;vec3 sway(vec3 p,vec3 o,float k){float g=sin(uT*.9+o.x*.09+o.z*.07)*.6+sin(uT*2.1+o.x*.31)*.25;p.x+=k*g;p.z+=k*.6*sin(uT*1.3+o.z*.21);return p;}\n';
 
+// smooth leaf edges: the four samples of the antialiasing carry the see-through part, and the picture itself stays solid
+const soft = m => { m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; return m; };
+
 export class Nature {
   constructor(site) { this.site = site; this.tex = site.tex; this.q = site.q; this.scene = site.scene; this.leafs = new Map(); this.u = { uT: site.time, uSun: { value: new THREE.Vector3(0, 1, 0) } }; }
   async load(onBytes) {
@@ -26,19 +29,21 @@ export class Nature {
   at(x, z) { const D = this.site.D, i = Math.floor((x + D.origin[0]) * 2), j = Math.floor((z + D.origin[1]) * 2); return i < 0 || j < 0 || i >= this.mw || j >= this.mh ? 0 : this.md[j * this.mw + i] / 255; }
 
   async species(k, s, onBytes) {
-    const F = this.F[k], T = this.tex, U = this.u, suf = this.q.low ? '_s' : '', n = s.l.length, near = Math.min(n, F.kind === 'bush' ? this.q.treeN * 2 : this.q.treeN), im = T.raw(`tex/fl_${k}_i${suf}.webp`, true), nm = T.raw(`tex/fl_${k}_n${suf}.webp`); for (const t of [im, nm]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 1; } s.H = F.H; s.near = []; s.kind = F.kind;
-    const LV = new THREE.Vector3(...({ bamboo: [.42, .42, .5], violet: [.55, .75, .5], laurel: [.6, .62, .55], palmB: [.6, .62, .5] }[k] || [.62, .66, .52])); // leaf albedo
+    const F = this.F[k], T = this.tex, U = this.u, suf = this.q.low ? '_s' : '', n = s.l.length, near = Math.min(n, F.kind === 'bush' ? this.q.treeN * 2 : this.q.treeN), lf = T.raw('tex/canopy.webp'), im = T.raw(`tex/fl_${k}_i${suf}.webp`, true), nm = T.raw(`tex/fl_${k}_n${suf}.webp`); for (const t of [im, nm]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 1; } s.H = F.H; s.near = []; s.kind = F.kind;
+    const LV = new THREE.Vector3(...({ bamboo: [.42, .42, .5], violet: [.55, .75, .5], laurel: [.6, .62, .55], palmB: [.6, .62, .5] }[k] || [.62, .66, .52])).multiply(new THREE.Vector3(.76, .82, .66)); // leaf albedo
     // impostor
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); s.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); s.b = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('iA', s.a); g.setAttribute('iB', s.b); g.instanceCount = 0;
     const V = `attribute vec4 iA;attribute float iB;uniform vec3 uSun;uniform float uD;varying vec2 vF;varying vec3 vR,vU,vV;varying vec3 vC;
 vec3 board(){float s=iA.z;vec3 c=vec3(iA.x,${(F.H / 2).toFixed(3)}*s,iA.y);vec3 v=uD>.5?uSun:normalize(cameraPosition-c);if(uD<.5&&v.y<.02){v.y=.02;v=normalize(v);}vV=v;vR=normalize(cross(vec3(0.,1.,0.),v));vU=cross(v,vR);float az=atan(v.x,v.z)-iA.w,el=degrees(asin(clamp(v.y,-1.,1.)));vC=vec3(mod(az/6.2831853*8.+8.,8.),el<32.?clamp((el-4.)/28.,0.,1.):1.+clamp((el-32.)/30.,0.,1.),iB);vF=position.xy*.5+.5;return c+(vR*position.x+vU*position.y)*${F.rad.toFixed(3)}*s;}\n`;
-    const P = `varying vec2 vF;varying vec3 vR,vU,vV;varying vec3 vC;uniform sampler2D tI,tN;uniform vec3 uL;
+    const P = `varying vec2 vF;varying vec3 vR,vU,vV;varying vec3 vC;uniform sampler2D tI,tN,tL;uniform vec3 uL;vec3 impJ,lf_;
 vec2 cl(float a,float e){return (vec2(mod(a,8.),2.-min(e,2.))+clamp(vF,.004,.996))/vec2(8.,3.);}
 vec4 look(sampler2D t){float a=floor(vC.x+.0001),e=floor(vC.y+.0001),fa=smoothstep(.2,.8,vC.x-a),fe=smoothstep(.25,.75,vC.y-e);${this.q.low ? 'a+=step(.5,fa);e+=step(.5,fe);return texture2D(t,cl(a,e));' : 'return mix(mix(texture2D(t,cl(a,e)),texture2D(t,cl(a+1.,e)),fa),mix(texture2D(t,cl(a,e+1.)),texture2D(t,cl(a+1.,e+1.)),fa),fe);'}}\n`, ck = 'imp' + k;
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .5 }); m.onBeforeCompile = o => { Object.assign(o.uniforms, U, { uD: { value: 0 }, uL: { value: LV }, tI: { value: im }, tN: { value: nm } });
+    const m = soft(new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .5 })), G = F.kind === 'palm' ? .35 : 1, wide = (F.rad * 2 / (F.kind === 'bush' ? 1.1 : 2.4)).toFixed(3); m.userData.jitter = true; m.onBeforeCompile = o => { Object.assign(o.uniforms, U, { uD: { value: 0 }, uL: { value: LV }, tI: { value: im }, tN: { value: nm }, tL: { value: lf } });
       o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', 'vec3 transformed=board();');
-      o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\n' + P).replace('#include <map_fragment>', `vec4 ic=look(tI);vec2 ts=fwidth(vF)*${suf ? 128 : 256}.;if(ic.a*(1.+.35*max(0.,log2(max(ts.x,ts.y))))<.42)discard;diffuseColor.rgb=ic.rgb*uL*mix(vec3(.82,.9,.7),vec3(1.12,1.04,.95),fract(vC.z*7.))*(.75+.5*vC.z)*mix(.62,1.12,smoothstep(.1,.8,vF.y));`)
-        .replace('#include <normal_fragment_maps>', 'vec3 nq=look(tN).xyz*2.-1.;vec3 nw=normalize(vR*nq.x+vU*nq.y+vV*max(nq.z,-.2)+vec3(0.,.25,0.));normal=normalize((viewMatrix*vec4(nw,0.)).xyz);'); };
+      o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\n' + P).replace('#include <map_fragment>', `vec4 ic=look(tI);vec2 ts=fwidth(vF)*${suf ? 128 : 256}.;
+lf_=texture2D(tL,vF*${wide}+vC.z*7.3).rgb-.5;float lg=${G.toFixed(2)}*smoothstep(.0,.07,ic.g-ic.r);impJ=lf_; /* single leaves, only where the picture is green */
+float ia=ic.a*(1.+.35*max(0.,log2(max(ts.x,ts.y))))+lf_.b*lg*.8*smoothstep(.02,.3,ic.a);ia=(ia-.42)/max(fwidth(ia),.08)+.5;if(ia<.12)discard;diffuseColor.a=min(ia,1.);diffuseColor.rgb=ic.rgb*(1.+1.5*lg*lf_.b)*uL*mix(vec3(.82,.9,.7),vec3(1.12,1.04,.95),fract(vC.z*7.))*(.75+.5*vC.z)*mix(.62,1.12,smoothstep(.1,.8,vF.y));`)
+        .replace('#include <normal_fragment_maps>', 'vec3 nq=look(tN).xyz*2.-1.;nq.xy+=lf_.rg*1.5*lg;vec3 nw=normalize(vR*nq.x+vU*nq.y+vV*max(nq.z,-.2)+vec3(0.,.25,0.));normal=normalize((viewMatrix*vec4(nw,0.)).xyz);'); };
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = o => { Object.assign(o.uniforms, U, { uD: { value: 1 }, tI: { value: im } }); o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', 'vec3 transformed=board();'); o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\n' + P).replace('#include <map_fragment>', 'if(look(tI).a<.4)discard;'); };
     this.leafs.set(m, .55); m.customProgramCacheKey = () => ck; dm.customProgramCacheKey = () => ck + 'd'; s.far = new THREE.Mesh(g, m); s.far.customDepthMaterial = dm; s.far.frustumCulled = false; s.far.castShadow = s.far.receiveShadow = true; this.scene.add(s.far);
     // near mesh
