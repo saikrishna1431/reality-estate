@@ -15,7 +15,7 @@ export class World {
   unitReady(t, f, i) { const u = this.unit(t, f, i); return u.kind === 'void' || this.ready(u.id); }
   // ---- loading
   get(id, onBytes) {
-    let e = this.cache.get(id); if (!e) { const sp = new Space(this.lib, id); e = { sp, p: sp.load(onBytes).then(async () => { if (this.q.mirror) sp.enableMirrors(this.q.mirror); sp.detail(1e4, 1e4); await this.compile(sp); await sp.warm(); return sp; }).catch(err => { this.cache.delete(id); throw err; }) }; this.cache.set(id, e); } e.used = ++this.gen; return e.p;
+    let e = this.cache.get(id); if (!e) { const sp = new Space(this.lib, id); e = { sp, p: sp.load(onBytes).then(async () => { sp.enableMirrors(this.q.mirror || (this.q.low ? 384 : 512), this.q.mirror ? 1e9 : 16); sp.detail(1e4, 1e4); await this.compile(sp); await sp.warm(); return sp; }).catch(err => { this.cache.delete(id); throw err; }) }; this.cache.set(id, e); } e.used = ++this.gen; return e.p;
   }
   async compile(sp) { try { await Promise.race([(async () => { const R = this.lib.renderer; await R.compileAsync(sp.group, this.cam, this.scene); R.setRenderTarget(this.lib.rf.src); const p = R.compileAsync(sp.group, this.cam, this.scene); R.setRenderTarget(null); await p; /* the second set is for drawing reflections */ })(), new Promise(r => setTimeout(r, 6000))]); } catch { /* compiled on first draw instead */ } }
   trim() { const keep = new Set(this.act.map(a => a.sp.id)), l = [...this.cache].filter(([id, e]) => !keep.has(id) && this.lib.live.has(e.sp)).sort((a, b) => a[1].used - b[1].used); while (l.length > this.q.cache) { const [id, e] = l.shift(); this.cache.delete(id); e.sp.dispose(); } }
@@ -49,7 +49,7 @@ export class World {
     const t = this.b.t, f = this.f, u = this.unit(t, f, i), d = this.mainDoor(i); if (u.kind === 'void') return 'void'; if (!this.ready(u.id)) return 'soon'; if (this.home?.i === i) { d.target = d.target ? 0 : 1; return 'ok'; }
     const cor = this.cor, k = ++this.want || (this.want = 1), sp = await this.get(u.id); if (this.cor !== cor || this.f !== f || k !== this.want) return 'late';
     if (this.home) { const o = this.mainDoor(this.home.i); o.target = 0; if (instant) { o.t = 0; cor.pose(o); } if (o.t > 0) { await new Promise(r => { const w = () => o.t > 0 && this.cor === cor ? setTimeout(w, 60) : r(); w(); }); } if (this.cor !== cor || this.f !== f) return 'late'; this.hide('home'); }
-    this.home = { i, ...u }; this.show(sp, u.x, u.y, 'home'); this.lib.live.has(sp) && sp.label(q => q === 'club' ? '' : ''); if ((instant || this.q.lite) && sp.queue?.length) sp.stepProbe(this.scene, true, { x: sp.first.wpos.x, z: sp.first.wpos.z }); d.target = 1; if (instant) { d.t = 1; cor.pose(d); } return 'ok';
+    this.home = { i, ...u }; this.show(sp, u.x, u.y, 'home'); this.lib.live.has(sp) && sp.label(q => q === 'club' ? '' : ''); if ((instant || this.q.lite) && sp.queue?.length) do sp.stepProbe(this.scene, true, { x: sp.first.wpos.x, z: sp.first.wpos.z }); while (this.q.lite && sp.queue?.length); d.target = 1; if (instant) { d.t = 1; cor.pose(d); } return 'ok';
   }
   async enterClub(id, fl, onBytes) {
     const c = this.club(id), g = ++this.nav || (this.nav = 1), F = c.floors[fl], sp = await this.get(F.id, onBytes); if (g !== this.nav) return false; this.clear(); this.b = { kind: 'club', id, c }; this.f = fl; this.setFrame(c.at, c.rot, F.y); this.show(sp, 0, 0, 'club'); sp.label(k => k === 'club' ? c.name : F.label); this.on.change?.(); return true;
@@ -74,7 +74,7 @@ export class World {
       if (pl && !d.slide && dist2(d.sp.seg(d), pl.x, pl.z)[0] < .22) { const p = { x: pl.x, z: pl.z }; this.resolve(p, .2); if (dist2(d.sp.seg(d), p.x, p.z)[0] > .19 && Math.hypot(p.x - pl.x, p.z - pl.z) < .3) { pl.x = p.x; pl.z = p.z; } else d.t = t0; } /* a moving door nudges you aside, or waits if you are pinned */
       d.sp.pose(d);
     }
-    for (const { sp } of this.act) for (const m of sp.mirrors || []) if (m.obj) m.obj.visible = m.room === room;
+    for (const { sp } of this.act) sp.showMirrors?.(room);
   }
   // a clear standing point with an open view: walls, wardrobes and door leaves count as blockers, furniture in view counts for it
   spot(sp, k, r = .24) {
