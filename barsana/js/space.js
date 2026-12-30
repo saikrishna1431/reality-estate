@@ -50,6 +50,9 @@ const vec = (x, y, z) => new THREE.Vector3(x, y, z);
 const v3n = (a, N) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true); // three normalised bytes, padded to four
 const pad = (src, n, map) => { const o = new Uint8Array(n * 4); if (map) for (let k = 0; k < n; k++) { const j = map[k] * 3; o[k * 4] = src[j]; o[k * 4 + 1] = src[j + 1]; o[k * 4 + 2] = src[j + 2]; } else for (let k = 0; k < n; k++) { o[k * 4] = src[k * 3]; o[k * 4 + 1] = src[k * 3 + 1]; o[k * 4 + 2] = src[k * 3 + 2]; } return v3n(o); };
 
+// The terrace was baked with a frame hanging in the air over each of the two light shafts. This leaves those pieces out (fixed in pipeline/amen.py for the next bake).
+const SHAFT = [[17.9, 21.4], [58.95, 62.45]], shafts = (p, ix) => { const up = i => p[i * 3 + 1] > 3 && p[i * 3 + 1] < 3.3 && p[i * 3 + 2] > 1.1 && p[i * 3 + 2] < 8.3 && SHAFT.some(q => p[i * 3] > q[0] && p[i * 3] < q[1]), o = []; for (let i = 0; i < ix.length; i += 3) if (!(up(ix[i]) && up(ix[i + 1]) && up(ix[i + 2]))) o.push(ix[i], ix[i + 1], ix[i + 2]); return o.length === ix.length ? ix : new ix.constructor(o); };
+
 // shared between all spaces: model library, style, current light
 // picture on a lit cinema or meeting screen: hills at dusk, drawn in the shader so it needs no download
 const film = m => {
@@ -172,7 +175,7 @@ totalEmissiveRadiance+=uLamp*diffuseColor.rgb*vec3(1.,.66,.36)*(GLOW<0.?1.1:2.4*
     }
     if (this.probes.living) this.first = this.probes.living; this.place(0, 0);
     for (const [k, m, r] of D.arch) {
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(g(k + 'p'), 3)); G.setAttribute('normal', v3n(g(k + 'n'))); G.setAttribute('uv', new THREE.BufferAttribute(g(k + 'u'), 2)); G.setAttribute('aL', new THREE.BufferAttribute(g(k + 'l'), 2, true)); G.setIndex(new THREE.BufferAttribute(g(k + 'i'), 1));
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(g(k + 'p'), 3)); G.setAttribute('normal', v3n(g(k + 'n'))); G.setAttribute('uv', new THREE.BufferAttribute(g(k + 'u'), 2)); G.setAttribute('aL', new THREE.BufferAttribute(g(k + 'l'), 2, true)); G.setIndex(new THREE.BufferAttribute(this.id === 'TR' ? shafts(g(k + 'p'), g(k + 'i')) : g(k + 'i'), 1));
       const me = new THREE.Mesh(G, this.surf(m, 'map', r)); me.userData.mat = m; S.add(me); this.pick.push(me); if (m === 'mirror') this.mirrorFrom(G, r);
     }
     const piv = {}; for (const d of D.doors) { // every leaf hangs on a pivot at its hinge, or slides

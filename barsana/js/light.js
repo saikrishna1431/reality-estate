@@ -7,7 +7,7 @@ export class SiteLight {
   }
   // adds both to a standard material; leaf > 0 lets sunlight glow through
   fit(m, leaf = 0) {
-    if (this.done.has(m) || !m.isMeshStandardMaterial) return; this.done.add(m); const U = this.U, was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m) + '|site' + leaf;
+    if (this.done.has(m) || !m.isMeshStandardMaterial) return; this.done.add(m); const U = this.U, jit = m.userData.jitter, was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m) + '|site' + leaf + (jit ? 'j' : '');
     m.onBeforeCompile = (s, r) => {
       was.call(m, s, r); Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSW,vSN;').replace('#include <fog_vertex>', `#include <fog_vertex>
@@ -20,7 +20,7 @@ vSW=(modelMatrix*q).xyz;vSN=normalize(mat3(modelMatrix)*n);}`);
         .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
 #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
 uniform highp sampler2DShadow faM;
-float siteShadow(sampler2DShadow m,vec2 z,float i,float b,float r,vec4 c){vec3 q=abs(c.xyz/c.w-.5);float e=smoothstep(.42,.49,max(q.x,q.y)),n=e<1.?getShadow(m,z,i,b,r,c):1.;if(e>0.&&faP.w>.5)n=mix(n,getShadow(faM,faP.xy,1.,-.0004,1.1,faX*vec4(vSW+vSN*faP.z,1.)),e);return n;}
+float siteShadow(sampler2DShadow m,vec2 z,float i,float b,float r,vec4 c){${jit ? 'c.xyz+=impJ*vec3(.022,.022,0.)*c.w;' : ''}vec3 q=abs(c.xyz/c.w-.5);float e=smoothstep(.42,.49,max(q.x,q.y)),n=e<1.?getShadow(m,z,i,b,r,c):1.;if(e>0.&&faP.w>.5)n=mix(n,getShadow(faM,faP.xy,1.,-.0004,1.1,faX*vec4(vSW+vSN*faP.z${jit ? '+impJ*1.8' : ''},1.)),e);return n;}
 #endif`)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ]', 'siteShadow( directionalShadowMap[ i ]'))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

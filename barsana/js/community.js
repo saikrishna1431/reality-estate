@@ -79,6 +79,7 @@ gl_FragColor=vec4(c,1.);}
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
 vec2 su=(vG+o)/sz;su.y=1.-su.y;vec3 k=smoothstep(.3,.7,texture2D(sp,su).rgb);k.b=texture2D(sp,su).b;float n1=texture2D(tN,vG/170.).r,n2=texture2D(tN,vG/23.).g;
 vec3 g=mix(texture2D(tG,vG/2.3).rgb,texture2D(tG,vG.yx/7.1).rgb,.45)*(.62+.8*mix(n1,n2,.4));g=mix(g,g*vec3(1.35,1.12,.7),smoothstep(.5,.8,n1)*.7);
+{float n3=texture2D(tN,vG/6.3).b,n4=texture2D(tN,vG.yx/1.7).r;g*=(.75+.52*n3)*(.7+.62*n4);g*=mix(vec3(.88,1.,.86),vec3(1.12,1.02,.94),n3);} /* clumps and thin spots, so lawns do not look painted from further away */
 ${L.main}
 vec3 e=mix(texture2D(tE,vG/3.).rgb*2.2+vec3(.06,.045,.025),vec3(.24,.20,.13),.35)*(.7+.6*n2);
 vec3 a=texture2D(tA,vG/3.).rgb*(1.5+.7*n2);vec3 p=texture2D(tP,vG/1.9).rgb/mP*vec3(.40,.34,.27)*(.85+.3*n1);
@@ -153,7 +154,7 @@ if(gB>0.){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cross(sy,normal
   villas() { // the neighbourhood: plain city buildings on estimated plots, nothing here is surveyed
     const c = new Boxes(true), R = RND(3); let q = 9000; const COLS = [[.78, .74, .66], [.70, .66, .60], [.82, .78, .72], [.62, .50, .42], [.55, .57, .58], [.80, .70, .56], [.72, .62, .55]];
     for (const [x, z, w, d, h] of this.D.ctx) {
-      const g = COLS[Math.floor(R() * 7)], k = .85 + .25 * R(), col = g.map(v => v * k * .56), tr = [.5 * k, .47 * k, .43 * k], x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, nf = Math.max(1, Math.round(h / 3.2)), bal = R() < .6, wide = R() < .35;
+      const g = COLS[Math.floor(R() * 7)], k = .85 + .25 * R(), col = g.map(v => v * k * .42), tr = [.38 * k, .355 * k, .32 * k], x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, nf = Math.max(1, Math.round(h / 3.2)), bal = R() < .6, wide = R() < .35;
       c.box(x0, 0, z0, x1, h, z1, col); for (let f = 1; f <= nf; f++) { const y = f * h / nf - .3; c.box(x0 - .14, y, z0 - .14, x1 + .14, y + .28, z1 + .14, tr, { bottom: 1 }); } c.box(x0, h, z0, x1, h + .9, z0 + .18, tr); c.box(x0, h, z1 - .18, x1, h + .9, z1, tr); c.box(x0, h, z0 + .18, x0 + .18, h + .9, z1 - .18, tr); c.box(x1 - .18, h, z0 + .18, x1, h + .9, z1 - .18, tr);
       { const a = x0 + w * (.15 + .4 * R()), b = z0 + d * (.15 + .4 * R()); c.box(a, h, b, a + 3.4, h + 2.7, b + 4.4, col); c.box(a - .2, h + 2.7, b - .2, a + 3.6, h + 2.9, b + 4.6, tr, { bottom: 1 }); for (let i = 0; i < 2; i++) c.box(a + 4.2 + i * 1.7, h + .4, b + .4, a + 5.5 + i * 1.7, h + 1.8, b + 1.7, i ? [.05, .05, .055] : [.12, .13, .14]); }
       const sh = h / nf; for (let f = 0; f < nf; f++) for (const [L, sx] of [[w, 1], [d, 0]]) { const n = Math.max(1, Math.floor(L / (wide ? 5.2 : 3.9))); for (let i = 0; i < n; i++) { const o = -L / 2 + (i + .5) * L / n, y0 = f * sh + (wide ? .5 : .95), y1 = f * sh + sh - .65, a = wide ? 1.9 : 1.0; for (const sd of [-1, 1]) {
