@@ -29,7 +29,7 @@ class Boxes { // merges axis-aligned boxes; uv in metres (u along the wall, v up
 function flat(pts, y, uvs = 1) { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1]))), g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / uvs, p.getZ(i) / uvs); return g; }
 
 export class Community {
-  constructor(tex, q) { this.tex = tex; this.q = q; this.scene = new THREE.Scene(); this.night = { value: 0 }; this.uE = { value: new THREE.Vector3(1e5, 0, 0) }; this.time = { value: 0 }; }
+  constructor(tex, q) { this.tex = tex; this.q = q; this.scene = new THREE.Scene(); this.night = { value: 0 }; this.cut = { a: { value: new THREE.Vector3() }, b: { value: new THREE.Vector3(-1e4, -1e4, -1e4) } }; this.uE = { value: new THREE.Vector3(1e5, 0, 0) }; this.time = { value: 0 }; }
   async load(W, onBytes) {
     const D = this.D = await fetch('data/community.json').then(r => r.json()); await this.loadBlocked(); this.skyI = await fetch('data/sky.json').then(r => r.json()); this.skyT = {}; for (const k of ['day', 'sunset']) { const t = this.skyT[k] = this.tex.raw(`tex/sky_${k}${this.q.low ? '_s' : ''}.webp`); t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
     this.plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); this.glassM = new THREE.MeshStandardMaterial({ color: 0x1b2a2e, roughness: .06, metalness: .2, envMapIntensity: 1.6 });
@@ -89,7 +89,7 @@ vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a
   // ---- towers and clubs: storey modules cut from the home plans (data/facade.bin), instanced on every floor, two levels of detail
   // base = [height in metres, 1 large honed slabs | 2 split-face stone] of the cladding around the foot of a building.  kind 40 = timber boards, 55 = split-face stone
   facadeMat(base = [0, 0]) {
-    const T = this.tex, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), N = this.night, U = { uN: N, uE: this.uE, tS: { value: T.get('stucco', true, 1) }, tN: { value: T.get('noise', false, 1) }, mS: { value: new THREE.Vector3(...T.info.stucco) }, tW: { value: T.get('walnut', true, 1) }, mW: { value: new THREE.Vector3(...T.info.walnut) }, uB: { value: new THREE.Vector2(...base) } };
+    const T = this.tex, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), N = this.night, U = { uN: N, uE: this.uE, cA: this.cut.a, cB: this.cut.b, tS: { value: T.get('stucco', true, 1) }, tN: { value: T.get('noise', false, 1) }, mS: { value: new THREE.Vector3(...T.info.stucco) }, tW: { value: T.get('walnut', true, 1) }, mW: { value: new THREE.Vector3(...T.info.walnut) }, uB: { value: new THREE.Vector2(...base) } };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vI,vP;varying vec2 vQ,vU;varying float vNy,vDown;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vQ=uv;vU=vec2(floor(uv.x),fract(uv.x));vNy=abs(normal.y);vDown=-normal.y;
@@ -99,13 +99,13 @@ vI=instanceMatrix[3].xyz+.37;vP=(modelMatrix*instanceMatrix*vec4(position,1.)).x
 vI=vec3(7.5);vP=(modelMatrix*vec4(position,1.)).xyz;
 #endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vI,vP;varying vec2 vQ,vU;varying float vNy,vDown;uniform vec3 uE;uniform float uN;uniform sampler2D tS,tN,tW;uniform vec3 mS,mW;uniform vec2 uB;float gK,gC,gH,gB,gR;
+varying vec3 vI,vP;varying vec2 vQ,vU;varying float vNy,vDown;uniform vec3 uE,cA,cB;uniform float uN;uniform sampler2D tS,tN,tW;uniform vec3 mS,mW;uniform vec2 uB;float gK,gC,gH,gB,gR;
 float h1(vec3 p){return fract(sin(dot(p,vec3(12.71,78.23,37.72)))*43758.5453);}
 float rim(vec2 f,vec2 s,float w){vec2 d=min(f,1.-f)*s;return smoothstep(0.,w,min(d.x,d.y));}
 // colour factor and relief (metres) of split-face stone, honed slabs, timber boards
 vec4 ledge(vec2 p,float fw){float y=p.y/.095,r=floor(y),l=.22+.38*h1(vec3(r,3.,1.)),x=p.x/l+h1(vec3(r,9.,2.))*9.,k=mix(h1(vec3(r,floor(x),5.)),h1(vec3(r,2.,5.)),smoothstep(.12,.4,fwidth(p.x))),e=rim(vec2(fract(x),fract(y)),vec2(l,.095),.012),n=texture2D(tN,p*1.3).r,v=smoothstep(.03,.09,fw);vec3 c=mix(vec3(.72,.66,.58),vec3(1.22,1.13,1.),k)*mix(vec3(1.),vec3(1.12,.94,.78),step(.78,h1(vec3(floor(x),r,8.))));return vec4(mix(c*(.75+.5*n)*(.35+.65*e),vec3(.86),v),(1.-v)*(e*(.010+.022*k)+n*.008));}
 vec4 slab(vec2 p,float fw){float y=p.y/.6,r=floor(y),x=p.x/1.2+.5*mod(r,2.),k=h1(vec3(r,floor(x),5.)),v=smoothstep(.01,.05,fw),e=mix(rim(vec2(fract(x),fract(y)),vec2(1.2,.6),.008),.97,v);vec2 q=p*.45+k*7.;float n=texture2D(tN,q).r*.6+texture2D(tN,q*3.1).g*.4;return vec4(vec3((.86+.16*k)*(.72+.56*n)*(.45+.55*e)),(1.-v)*e*.005);}
-vec4 board(vec2 p,float fw){float x=p.x/.14,i=floor(x),k=h1(vec3(i,2.,7.)),v=smoothstep(.03,.09,fw),e=mix(smoothstep(0.,.006+fw,min(fract(x),1.-fract(x))*.14),.93,v);vec3 t=texture2D(tW,vec2(p.y*.42+k*5.,p.x*.8+k*3.)).rgb/mW;return vec4(t*(.78+.4*k)*(.3+.7*e),(1.-v)*e*.006);}`).replace('#include <color_fragment>', `float kd=vColor.a;gK=0.;gC=0.;gH=0.;diffuseColor.rgb=vColor.rgb;
+vec4 board(vec2 p,float fw){float x=p.x/.14,i=floor(x),k=h1(vec3(i,2.,7.)),v=smoothstep(.03,.09,fw),e=mix(smoothstep(0.,.006+fw,min(fract(x),1.-fract(x))*.14),.93,v);vec3 t=texture2D(tW,vec2(p.y*.42+k*5.,p.x*.8+k*3.)).rgb/mW;return vec4(t*(.78+.4*k)*(.3+.7*e),(1.-v)*e*.006);}`).replace('#include <color_fragment>', `float kd=vColor.a;if(kd>.3&&kd<.4&&all(greaterThan(vP,cA))&&all(lessThan(vP,cB)))discard;gK=0.;gC=0.;gH=0.;diffuseColor.rgb=vColor.rgb;
 gB=0.;gR=.9;float fw=length(vec2(dFdx(vQ.y),dFdy(vQ.y))),fu=length(vec2(dFdx(vQ.x),dFdy(vQ.x)));vec4 cl=vec4(0.);bool foot=kd<.1&&vP.y<uB.x&&vNy<.5;
 if(foot){cl=uB.y>1.5?ledge(vQ,fw):slab(vQ,max(fw,fu));diffuseColor.rgb=(uB.y>1.5?vec3(.40,.35,.29):vec3(.50,.44,.36))*cl.rgb;gB=cl.a;gR=uB.y>1.5?.85:.5;if(vP.y>uB.x-.12)diffuseColor.rgb*=.8;}
 else if(kd>.14&&kd<.18){cl=board(vQ,fu);diffuseColor.rgb*=cl.rgb;gB=cl.a;gR=.55;}
@@ -137,13 +137,15 @@ if(gB>0.){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cross(sy,normal
   }
   // own = { n, f, i } or { club } : the piece the visitor is standing in is drawn by the interior instead
   hide(own) { const k = JSON.stringify(own); if (k === this.ownK) return; this.ownK = k; this.own = own; this.stale = true; if (!this.q.low) this.dirty = true; }
+  // on a balcony the outside of the visitor's own home is in view after all; box = that balcony, whose railing the interior draws
+  face(on, box) { if (box) { this.cut.a.value.copy(box.min); this.cut.b.value.copy(box.max); } else this.cut.b.value.setScalar(-1e4); if (!!on === !!this.own1) return; this.own1 = on; this.stale = true; }
   // only towers in view are drawn.  all = every tower, for the frames in which shadows are redrawn
   refill(x, y, z, force, all) {
     let see = 0; for (const t of this.tw) if (all || !this.fr || this.fr.intersectsBox(t.B)) see |= 1 << t.n;
     const c = this.rc, moved = !c || Math.hypot(c[0] - x, c[1] - y, c[2] - z) >= 5; if (!force && !this.stale && !moved && this.see === see) return; if (moved || force) this.rc = [x, y, z]; else [x, y, z] = c; this.see = see; this.stale = false; const R = this.q.near ** 2, o = this.own;
-    for (const m of Object.values(this.mod)) { let a = 0, b = 0; const A = m.n.instanceMatrix, F = m.f.instanceMatrix; for (const p of m.l) { if (!(see >> p[3] & 1) || o && o.n === p[3] && o.f === p[4] && o.i === p[5]) continue; const n = (p[6] - x) ** 2 + (p[1] - y) ** 2 + (p[7] - z) ** 2 < R, t = n ? A.array : F.array, k = (n ? a++ : b++) * 16 + 12; t[k] = p[0]; t[k + 1] = p[1]; t[k + 2] = p[2]; }
+    for (const m of Object.values(this.mod)) { let a = 0, b = 0; const A = m.n.instanceMatrix, F = m.f.instanceMatrix; for (const p of m.l) { if (!(see >> p[3] & 1) || o && !this.own1 && o.n === p[3] && o.f === p[4] && o.i === p[5]) continue; const n = (p[6] - x) ** 2 + (p[1] - y) ** 2 + (p[7] - z) ** 2 < R, t = n ? A.array : F.array, k = (n ? a++ : b++) * 16 + 12; t[k] = p[0]; t[k + 1] = p[1]; t[k + 2] = p[2]; }
       m.n.count = a; m.f.count = b; m.n.visible = a > 0; m.f.visible = b > 0; for (const [v, n] of [[A, a], [F, b]]) if (n) { v.clearUpdateRanges(); v.addUpdateRange(0, n * 16); v.needsUpdate = true; } }
-    for (const [id, q] of Object.entries(this.club)) { const n = Math.hypot(q.x - x, q.z - z) < this.q.near + 45, h = o?.club === id; q.n.visible = n && !h; q.f.visible = !n && !h; }
+    for (const [id, q] of Object.entries(this.club)) { const n = Math.hypot(q.x - x, q.z - z) < this.q.near + 45, h = o?.club === id && !this.own1; q.n.visible = n && !h; q.f.visible = !n && !h; }
   }
   villas() { // illustrative designs on the traced plots: three storeys, recessed windows, balconies, pergola, compound wall and gate
     const b = new Boxes(true), R = RND(11), W = [.86, .84, .78], wood = [.33, .17, .085], stone = [.40, .35, .30], grey = [.27, .26, .25], fr = [.05, .05, .05], teak = [.36, .19, .09], ledge = [.52, .45, .38]; let id = 0; const K = (k, f) => { b.k = k; f(); b.k = 0; };

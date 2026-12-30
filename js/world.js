@@ -5,6 +5,8 @@ import { Space } from './space.js';
 const dist2 = (q, x, z) => { const dx = q[2] - q[0], dz = q[3] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / (dx * dx + dz * dz || 1))), px = q[0] + dx * t, pz = q[1] + dz * t; return [Math.hypot(x - px, z - pz), px, pz]; };
 export const elev = f => f === 0 ? .15 : 4.5 + (f - 1) * 3, REFUGE = [19, 29, 39];
 
+// rooms from whose windows another room of the same home is in sight (worked out by pipeline/leaks.py)
+const LEAKS = { A: ['kitchen'], G: ['t1', 'kitchen'], K: ['master', 'toilet1'], O: ['bed2', 't3'], P: ['bed2', 't3'], Q: ['bed2', 't3'], R: ['kitchen'], T: ['kitchen'], U1: ['kitchen'], U2: ['kitchen'], U3: ['kitchen'], V: ['dining'] };
 export class World {
   constructor(lib, q) { this.lib = lib; this.q = q; this.scene = new THREE.Scene(); this.cache = new Map(); this.act = []; this.b = null; this.f = 0; this.home = null; this.frame = new THREE.Matrix4(); this.on = {}; this.col = []; this.gen = 0; }
   async init() { this.T = await fetch('data/towers.json').then(r => r.json()); this.nf = this.T.nf; try { this.done = new Set(await fetch('data/ready.json').then(r => r.json())); } catch { this.done = null; } }
@@ -51,6 +53,8 @@ export class World {
   async enterClub(id, fl, onBytes) {
     const c = this.club(id), g = ++this.nav || (this.nav = 1), F = c.floors[fl], sp = await this.get(F.id, onBytes); if (g !== this.nav) return false; this.clear(); this.b = { kind: 'club', id, c }; this.f = fl; this.setFrame(c.at, c.rot, F.y); this.show(sp, 0, 0, 'club'); sp.label(k => k === 'club' ? c.name : F.label); this.on.change?.(); return true;
   }
+  // true where the outside of the visitor's own building can be in view: on a balcony, at its door, and in those rooms
+  facing(x, z) { if (this.b?.kind !== 'tower') return null; /* the club terraces are open to the sky and complete in themselves */ for (const { sp } of this.act) { if (!sp.cover) continue; if (sp.onBalcony(x, z)) return sp; const k = LEAKS[sp.id] && sp.roomAt(x, z); if (k && LEAKS[sp.id].includes(k)) return sp; } return null; }
   // ---- queries
   roomAt(x, z) { for (const a of [...this.act].reverse()) { const k = a.sp.roomAt(x, z); if (k) return { sp: a.sp, k, r: a.sp.D.rooms[k], tag: a.tag }; } return null; }
   resolve(p, r) {
