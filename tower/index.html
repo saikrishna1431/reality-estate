@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-packed="1">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>Step inside the tower</title>
+<meta name="description" content="See the building at dusk, choose a floor, open the home and step into its rooms.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="tower/tower.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the building. Drag to turn. Choose a home on the building to open it. With the keyboard: arrow keys move over the floors and homes, Enter opens one, Escape goes back."></canvas>
+<canvas id="was" aria-hidden="true"></canvas>
+<div id="ui" hidden>
+  <header id="top"><b id="name"></b><span id="sub"></span></header>
+  <nav id="tabs" aria-label="Parts of the building"><button data-t="homes" class="on">Homes</button><button data-t="top"></button><button data-t="arrive">Arrival</button></nav>
+  <button id="bFloor" aria-expanded="false" aria-controls="floors"><span>Choose a floor</span><b></b></button>
+  <aside id="floors" hidden></aside>
+  <a id="full" href="./">Full walkthrough</a>
+  <label id="time"><output></output><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></svg><input type="range" min="0" max="100" value="45" aria-label="Time of day, from evening to night"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></label>
+  <div id="dots"></div>
+  <div id="tag" hidden><p><b></b><span></span></p><div class="acts"><button data-d="1" aria-label="One floor up">▲</button><button data-d="-1" aria-label="One floor down">▼</button><button class="go">Step inside</button></div></div>
+  <p id="hint"></p>
+  <aside id="side" hidden><header><h2></h2><div class="fl"><button id="bShare" aria-label="Share this home"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M6 11.5v8h12v-8"/></svg></button><button data-d="1" aria-label="One floor up">▲</button><button data-d="-1" aria-label="One floor down">▼</button></div></header><p class="h"></p><p class="t"></p><p class="s"></p><h3>Rooms, sizes from the plan</h3><ul></ul><footer><button id="bTower" class="line">← Back to tower</button><a id="walk" class="line">Walk through it</a></footer><small></small></aside>
+  <div id="rtag" aria-hidden="true" hidden><b></b><span></span></div>
+  <section id="room" hidden><div id="comp" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22"/><path/><text x="24" y="10">N</text></svg><b></b></div><h2></h2><p></p><nav aria-label="Rooms"></nav><div class="row"><button id="bPlan" class="line">← Back to floor plan</button><button id="bStyle" class="line"></button></div></section>
+  <div id="toast" role="status" hidden></div>
+</div>
+<section id="start"><div><h1 id="h"></h1><p id="hs"></p><div id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="stat" role="status">Loading</p><p class="fine" id="note"></p></div></section>
+<script type="module" src="tower/tower.js"></script>
+</body>
+</html>
