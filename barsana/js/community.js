@@ -52,7 +52,7 @@ export class Community {
   // the eye opens up in the shade: 0 in full sun, 1 when everything just ahead is shaded
   // the porch lights that matter are those of the nearest entrance
   porch(p) { if (!(this.night.value > 0) || !this.W) return; this.doorsAt ??= [...this.W.T.towers.map(t => [t.entry.p[0], t.entry.p[1], 5.2])]; let b = 1e9; for (const e of this.doorsAt) { const d = Math.hypot(p.x - e[0], p.z - e[1]); if (d < b) { b = d; this.uE.value.set(...e); } } }
-  adapt(cam, dt) { if (this.night.value > .1 || !this.W) return 0; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; let n = 0; for (const r of [2, 9, 18, 30]) n += this.shade(cam.position.x - e[8] / l * r, cam.position.z - e[10] / l * r) ? .25 : 0; const far = !this.ad || Math.hypot(cam.position.x - this.ad.x, cam.position.z - this.ad.z) > 20; this.ad = { x: cam.position.x, z: cam.position.z, v: far ? n : this.ad.v + (n - this.ad.v) * (1 - Math.exp(-dt * 1.6)) }; return this.ad.v; }
+  adapt(cam, dt) { if (!this.W) return 0; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; let n = 0; if (this.night.value > .1) { let b = 1e9; for (const p of this.D.lamps) for (const r of [2, 9]) b = Math.min(b, Math.hypot(cam.position.x - e[8] / l * r - p[0], cam.position.z - e[10] / l * r - p[1])); n = .35 * Math.min(1, Math.max(0, (b - 5) / 11)); } else for (const r of [2, 9, 18, 30]) n += this.shade(cam.position.x - e[8] / l * r, cam.position.z - e[10] / l * r) ? .25 : 0; const far = !this.ad || Math.hypot(cam.position.x - this.ad.x, cam.position.z - this.ad.z) > 20; this.ad = { x: cam.position.x, z: cam.position.z, v: far ? n : this.ad.v + (n - this.ad.v) * (1 - Math.exp(-dt * 1.6)) }; return this.ad.v; }
   block(x, z) { const i = Math.floor((x + this.D.origin[0]) * 2), j = Math.floor((z + this.D.origin[1]) * 2); if (i >= 0 && j >= 0 && i < this.bw && j < this.bh) this.bl[j * this.bw + i] = 1; }
   free(x, z, r = .35) { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (this.solid(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; } return !this.solid(x, z); }
 
@@ -73,10 +73,10 @@ gl_FragColor=vec4(c,1.);}
   ground() {
     const T = this.tex, D = this.D, L = landChunk(D), sp = T.raw(this.q.low ? 'tex/splat_s.png' : 'tex/splat.png'); sp.wrapS = sp.wrapT = THREE.ClampToEdgeWrapping; sp.colorSpace = THREE.NoColorSpace; sp.anisotropy = 4;
     const m = new THREE.MeshStandardMaterial({ roughness: .95 }), I = T.info, inv = n => new THREE.Vector3(...I[n]);
-    const U = { sp: { value: sp }, tG: { value: T.get('grass', true, 1) }, tA: { value: T.get('tarmac', true, 1) }, tP: { value: T.get('pavers', true, 1) }, tE: { value: T.get('earth', true, 1) }, tN: { value: T.get('noise', false, 1) }, o: { value: new THREE.Vector2(...D.origin) }, sz: { value: new THREE.Vector2(...D.size) }, mP: { value: inv('pavers') }, pz: { value: new THREE.Vector4(-6.6, 31, 5.2, 6.4) } };
+    const U = { uN: this.night, sp: { value: sp }, tG: { value: T.get('grass', true, 1) }, tA: { value: T.get('tarmac', true, 1) }, tP: { value: T.get('pavers', true, 1) }, tE: { value: T.get('earth', true, 1) }, tN: { value: T.get('noise', false, 1) }, o: { value: new THREE.Vector2(...D.origin) }, sz: { value: new THREE.Vector2(...D.size) }, mP: { value: inv('pavers') }, pz: { value: new THREE.Vector4(-6.6, 31, 5.2, 6.4) } };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform float uN;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
 vec2 su=(vG+o)/sz;su.y=1.-su.y;vec3 k=smoothstep(.3,.7,texture2D(sp,su).rgb);k.b=texture2D(sp,su).b;float n1=texture2D(tN,vG/170.).r,n2=texture2D(tN,vG/23.).g;
 vec3 g=mix(texture2D(tG,vG/2.3).rgb,texture2D(tG,vG.yx/7.1).rgb,.45)*(.62+.8*mix(n1,n2,.4));g=mix(g,g*vec3(1.35,1.12,.7),smoothstep(.5,.8,n1)*.7);
 {float n3=texture2D(tN,vG/6.3).b,n4=texture2D(tN,vG.yx/1.7).r;g*=(.75+.52*n3)*(.7+.62*n4);g*=mix(vec3(.88,1.,.86),vec3(1.12,1.02,.94),n3);} /* clumps and thin spots, so lawns do not look painted from further away */
@@ -84,7 +84,7 @@ ${L.main}
 vec3 e=mix(texture2D(tE,vG/3.).rgb*2.2+vec3(.06,.045,.025),vec3(.24,.20,.13),.35)*(.7+.6*n2);
 vec3 a=texture2D(tA,vG/3.).rgb*(1.5+.7*n2);vec3 p=texture2D(tP,vG/1.9).rgb/mP*vec3(.40,.34,.27)*(.85+.3*n1);
 {vec2 q=vG-pz.xy,h=pz.zw;if(k.g>.4&&all(lessThan(abs(q),h))){vec2 w=fwidth(vG)+.004,d=abs(fract(q/vec2(7.41,7.41)+.5)-.5)*7.41;float bn=max(smoothstep(.24+w.x,.24,d.x),smoothstep(.24+w.y,.24,d.y));p=mix(p,texture2D(tP,vG/.9).rgb/mP*vec3(.115,.105,.098),bn*.9);}}
-vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a=mix(a,vec3(.62,.60,.54),hm.x*.8);a=mix(a,g*.8,hm.y);}c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
+vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a=mix(a,vec3(.62,.60,.54),hm.x*.8);a=mix(a,g*.8,hm.y);}c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=c*uN*t*vec3(.034,.048,.038);' /* low garden lights: lawns stay green at night */).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
     };
     const g = new THREE.PlaneGeometry(7000, 7000, 24, 24).rotateX(-Math.PI / 2), me = this.groundMesh = new THREE.Mesh(g, m); me.receiveShadow = true; this.scene.add(me);
   }
