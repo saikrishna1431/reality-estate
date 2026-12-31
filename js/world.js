@@ -9,7 +9,7 @@ export const elev = f => f === 0 ? .15 : 4.5 + (f - 1) * 3, REFUGE = [19, 29, 39
 const LEAKS = { A: ['kitchen'], G: ['t1', 'kitchen'], K: ['master', 'toilet1'], O: ['bed2', 't3'], P: ['bed2', 't3'], Q: ['bed2', 't3'], R: ['kitchen'], T: ['kitchen'], U1: ['kitchen'], U2: ['kitchen'], U3: ['kitchen'], V: ['dining'] };
 export class World {
   constructor(lib, q) { this.lib = lib; this.q = q; this.scene = new THREE.Scene(); this.cache = new Map(); this.act = []; this.b = null; this.f = 0; this.home = null; this.frame = new THREE.Matrix4(); this.on = {}; this.col = []; this.gen = 0; }
-  async init() { this.T = await fetch('data/towers.json').then(r => r.json()); this.nf = this.T.nf; try { this.done = new Set(await fetch('data/ready.json').then(r => r.json())); } catch { this.done = null; } }
+  async init() { const rd = fetch('data/ready.json').then(r => r.json()); rd.catch(() => { }); this.T = await fetch('data/towers.json').then(r => r.json()); this.nf = this.T.nf; try { this.done = new Set(await rd); } catch { this.done = null; } }
   // spaces whose light has not been computed yet stay closed with a message
   ready(id) { return !this.done || this.done.has(id); }
   towerReady(n) { const t = this.tower(n); return this.ready('C' + n) && this.ready(this.unit(t, 0, t.lobby).id); }
@@ -71,7 +71,7 @@ export class World {
   blocked(x, z, r) { const p = { x, z }; this.resolve(p, r); return Math.hypot(p.x - x, p.z - z) > .01; }
   update(dt, pl, room) {
     for (const d of this.doors) {
-      if (d.t === d.target) continue; const t0 = d.t, s = dt / .9; d.t = d.target > d.t ? Math.min(d.target, d.t + s) : Math.max(d.target, d.t - s);
+      if (d.t === d.target) continue; if (d.t === 0 && d.go === undefined && d.sp.late) { const k = d.sp.behind(d); if (k) { this.lib.hurry = k; continue; } } /* opens as soon as the room behind it is furnished */ const t0 = d.t, s = dt / .9; d.t = d.target > d.t ? Math.min(d.target, d.t + s) : Math.max(d.target, d.t - s);
       if (pl && !d.slide && dist2(d.sp.seg(d), pl.x, pl.z)[0] < .22) { const p = { x: pl.x, z: pl.z }; this.resolve(p, .2); if (dist2(d.sp.seg(d), p.x, p.z)[0] > .19 && Math.hypot(p.x - pl.x, p.z - pl.z) < .3) { pl.x = p.x; pl.z = p.z; } else d.t = t0; } /* a moving door nudges you aside, or waits if you are pinned */
       d.sp.pose(d);
     }
