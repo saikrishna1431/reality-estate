@@ -70,4 +70,4 @@ body.touch #act{left:auto;right:calc(20px + env(safe-area-inset-right));top:auto
 #sheet[data-k=blue]{width:min(820px,100vw)}
 @media(max-width:760px){#sheet[data-k=blue]{width:auto;max-height:86vh}#minfo{right:auto;left:10px;bottom:auto;top:calc(112px + env(safe-area-inset-top));width:min(232px,60vw);padding:8px 10px;gap:6px}#minfo .rows div{font-size:.78rem;padding:0;line-height:1.35;gap:6px}#minfo strong{font-size:.92rem}#minfo .tb button{padding:.3rem .3rem;font-size:.8rem;min-height:38px}#mlabels span{font-size:12px;padding:4px 7px}.measuring #room{display:none}}
 
-#start .pic.wide{grid-column:1/-1;text-decoration:none;background-image:url(../above/pic.webp)}@media(max-width:760px){#start .pic.wide{min-height:104px}}
+#start .pic.wide{text-decoration:none;background-image:url(../above/pic.webp)}#start #goIn{background-image:url(../tower/pic.webp)}@media(max-width:760px){#start .pic.wide{min-height:104px}}@media(max-height:480px) and (orientation:landscape){#start .pic.wide{grid-column:span 2}}
