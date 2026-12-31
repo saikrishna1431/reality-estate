@@ -113,5 +113,21 @@ if(uStat>0.&&vS>.5){float lu=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.r
     const N = this.nature, r = N.refill.bind(N), s = N.split.bind(N), b = this.q.bill; N.refill = (x, y, z, force) => { const c = N.rc; if (!force && this.high && c && !N.todo?.length && Math.hypot(c[0] - x, c[1] - y, c[2] - z) < Math.max(4, y * .07)) return; r(x, y, z, force); };
     N.split = (sp, x, y, z) => { if (!this.high) return s(sp, x, y, z); const k = sp.kind; this.q.bill = Math.max(this.q.bill, k === 'bush' ? this.cfg.bush[this.q.low ? 0 : 1] : 4000); if (k === 'bush') sp.kind = 'tree'; s(sp, x, y, z); sp.kind = k; this.q.bill = b; };
   }
+  // Keeps the camera out of every building while it turns: it glides up over a building that is in the way, and comes down again after it.
+  // Returns how high the camera has to stand (el, degrees) and how far away (d).  o.see: the building at the centre must also stay in sight, down to this height.  o.skip: a tower that is cut open.
+  avoid(v, o = {}) {
+    const B = this.blockers ??= [...this.W.T.towers.map(t => [...t.box, this.top + 3, t.n]), ...this.D.villas.map(([, x, z, w, d]) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2, 10.6, 0]), ...(this.D.ctx || []).map(([x, z, w, d, h]) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2, h + 3, 0]), ...this.W.T.clubs.map(c => { const X = c.hull.map(p => p[0]), Z = c.hull.map(p => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), c.floors.length * 4.2 + 3, 0]; })];
+    const R = Math.PI / 180, STEP = 4, WIDE = 46, m = 5, e = Math.max(v.el, .01) * R, ce = Math.cos(e), h = v.d * ce, tall = this.top + 3, L = []; let el = v.el, d = v.d;
+    for (const b of B) { if (o.skip && b[5] === o.skip) continue; const q = b[5] ? m : 2.5, dx = Math.max(b[0] - v.x, 0, v.x - b[2]), dz = Math.max(b[1] - v.z, 0, v.z - b[3]); if (Math.hypot(dx, dz) > v.d + q || v.y + v.d * Math.sin(e) > b[4] + 40 && v.d * .3 > b[4]) continue; L.push([b[0] - q, b[1] - q, b[2] + q, b[3] + q, b[4] + q * .5]); }
+    if (!L.length) return { el, d };
+    const hit = (b, a) => { let t0 = 0, t1 = 1e9; for (const [p, u, lo, hi] of [[v.x, Math.sin(a), b[0], b[2]], [v.z, Math.cos(a), b[1], b[3]]]) { if (Math.abs(u) < 1e-6) { if (p < lo || p > hi) return null; continue; } const f = (lo - p) / u, g = (hi - p) / u; t0 = Math.max(t0, Math.min(f, g)); t1 = Math.min(t1, Math.max(f, g)); } return t0 < t1 ? [t0, t1] : null; };
+    const need = a => { let up = 0, rf = 0; if (o.see !== undefined) for (const b of L) { const r = hit(b, a); if (r && r[0] <= 0) rf = Math.max(rf, r[1]); } for (const b of L) { const r = hit(b, a); if (!r) continue; let [r0, r1] = r; if (r0 <= 0 && !o.see) { continue; } if (r0 <= 0) continue; // the building at the centre is handled below
+      if (h > r0 && b[4] > v.y) { const top = Math.min(1, (b[4] - v.y) / v.d), over = Math.min(Math.acos(Math.min(1, r0 / v.d)), top < 1 ? Math.asin(top) : 1.56), w = h <= r1 ? 1 : Math.max(0, 1 - (h - r1) / (v.d * .3)); up = Math.max(up, (over - e) * w * w * (3 - 2 * w)); }
+      if (o.see !== undefined && h > r0) { const y = o.see + (b[4] - o.see) * (h - rf) / Math.max(6, r0 - rf); /* over its roof to the foot of the front we look at */ if (y > 0) { const over = Math.min((o.max || 30) * R, Math.atan2(Math.max(0, y - v.y), h)), w = Math.min(1, (h - r0) / 30); up = Math.max(up, (over - e) * w * w * (3 - 2 * w)); } } } return up; };
+    let up = 0; const c0 = Math.round(v.az / STEP); for (let k = -12; k <= 12; k++) { const g = (c0 + k) * STEP, t = Math.abs(v.az - g), f = Math.min(1, Math.max(0, (WIDE - t) / (WIDE - 7))); if (f <= 0) continue; const s = f * f * (3 - 2 * f); if (s) up = Math.max(up, need(g * R) * s); }
+    el = Math.min(88, v.el + up / R); const el1 = el * R;
+    for (const b of L) { const r = hit(b, v.az * R); if (r && r[0] <= 0 && v.x > b[0] && v.x < b[2] && v.z > b[1] && v.z < b[3] && v.y + d * Math.sin(el1) < b[4]) { const side = r[1] / Math.max(.05, Math.cos(el1)), over = Math.max(0, b[4] - v.y) / Math.max(.05, Math.sin(el1)); d = Math.max(d, Math.min(side, over)); } }
+    return { el, d };
+  }
   focus(x, z, span) { const q = [90, 150, 260, 460, 800], s = q.find(v => v >= span * .82) || 800; super.focus(x, z, s); }
 }
