@@ -38,7 +38,7 @@ reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.05,1.25,
   still(R, cam) {
     const s = this.site, n = s.q.far, L = s.sun, h = L.shadow, B = s.D.size, c = h.camera, half = 230, cx = B[0] / 2 - s.D.origin[0], cz = B[1] / 2 - s.D.origin[1], p = cam.position, map = h.map, size = h.mapSize.x, nb = h.normalBias, b = s.q.bill;
     this.U.faP.value.w = 0; this.U.faM.value = null; this.old?.dispose(); h.map = null; h.mapSize.set(n, n); L.target.position.set(cx, 0, cz); L.position.copy(s.sunDir).multiplyScalar(1200).add(L.target.position); c.left = c.bottom = -half; c.right = c.top = half; c.near = 100; c.far = 2500; c.updateProjectionMatrix();
-    s.q.bill = 1e5; s.nature.refill(p.x, p.y, p.z, true); h.needsUpdate = true; const t = this.dot ??= new THREE.WebGLRenderTarget(2, 2); R.setRenderTarget(t); R.render(s.scene, cam); R.setRenderTarget(null); s.q.bill = b; s.nature.refill(p.x, p.y, p.z, true);
+    s.q.bill = 1e5; s.nature.refill(p.x, p.y, p.z, true); h.needsUpdate = true; const t = this.dot ??= new THREE.WebGLRenderTarget(2, 2); R.setRenderTarget(t); s.scene.overrideMaterial = this.flat ??= new THREE.MeshBasicMaterial(); /* only the shadows matter here: without this every shader outside was built a second time */ R.render(s.scene, cam); s.scene.overrideMaterial = null; R.setRenderTarget(null); s.q.bill = b; s.nature.refill(p.x, p.y, p.z, true);
     this.old = h.map; this.U.faM.value = h.map.depthTexture; this.U.faX.value.copy(h.matrix); this.U.faP.value.set(n, n, 2 * half / n * 1.4, 1); h.map = map; h.mapSize.set(size, size); h.normalBias = nb; s.fx = null; s.dirty = true;
   }
 }

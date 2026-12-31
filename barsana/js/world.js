@@ -93,5 +93,7 @@ export class World {
   }
   // one small piece of a room reflection; true while there is more to do nearby
   stepProbe(at, whole, rest) { for (const { sp } of [...this.act].reverse()) if ((sp.job || sp.queue?.length) && sp.stepProbe(this.scene, whole, at, rest)) return this.more = true; return this.more = false; }
+  // does this room already have its own reflection, or none waiting
+  reflected(k) { const sp = this.homeSp; return !sp || !sp.probes[k] || !!sp.probes[k].rt || !(sp.job || sp.queue?.length); }
   detail(x, z) { const d = this.dt; if (d && d[2] === this.act.length && d[3] === this.act.at(-1)?.sp && Math.hypot(d[0] - x, d[1] - z) < .35) return; this.dt = [x, z, this.act.length, this.act.at(-1)?.sp]; for (const { sp } of this.act) sp.detail(x, z, this.q.low ? 1 : this.q.mirror ? .55 : .75); }
 }
