@@ -12,12 +12,12 @@ const soft = m => { m.alphaToCoverage = true; m.blending = THREE.CustomBlending;
 export class Nature {
   constructor(site) { this.site = site; this.tex = site.tex; this.q = site.q; this.scene = site.scene; this.leafs = new Map(); this.u = { uT: site.time, uSun: { value: new THREE.Vector3(0, 1, 0) } }; }
   async load(onBytes) {
-    await pack(this.q.low ? 'n_low' : 'n_high', onBytes); this.F = await fetch('data/flora.json').then(r => r.json()); const S = { 0: ['oak', 'mango', 'ash', 'oak', 'mango'], 1: ['palmA', 'palmB'], 2: ['ash', 'mango', 'oak'] }, R = RND(17), D = this.site.D; this.mask();
+    await pack(this.q.low ? 'n_low' : 'n_high', onBytes); this.F = await fetch('data/flora.json').then(r => r.json()); const S = { 0: ['oak', 'mango', 'ash', 'oak', 'mango'], 1: ['palmA', 'palmB'], 2: ['ash', 'mango', 'oak'] }, R = RND(17), D = this.site.D; await this.site.calm?.(); this.mask(); await this.site.calm?.();
     this.sp = {}; const add = (k, x, z, s) => (this.sp[k] ??= { l: [] }).l.push([x, z, s, R() * 6.283, R()]);
     const want = { 0: 7.6, 1: 9, 2: 5.2 }; D.trees.forEach(t => { for (const p of D.places) { const dx = t[0] - p.at[0], dz = t[1] - p.at[1], L = Math.hypot(p.look[0] - p.at[0], p.look[1] - p.at[1]) || 1, a = (dx * (p.look[0] - p.at[0]) + dz * (p.look[1] - p.at[1])) / L, b = Math.abs(dx * (p.look[1] - p.at[1]) - dz * (p.look[0] - p.at[0])) / L; if (Math.hypot(dx, dz) < 5 || a > 0 && a < 16 && b < 3.5) return; } /* keeps the view clear at named places */ const l = S[t[3]], k = l[Math.floor(R() * l.length)]; add(k, t[0], t[1], want[t[3]] / this.F[k].H * (.8 + .45 * R()) * Math.max(.75, Math.min(1.25, t[2]))); });
     const B = ['laurel', 'violet', 'shrub', 'laurel', 'bamboo']; for (const t of D.trees) if (R() < (this.q.low ? .45 : .8)) for (let j = 0, n = 1 + Math.floor(R() * 3); j < n; j++) { const a = R() * 6.283, r = 1.1 + 2.2 * R(), x = t[0] + Math.cos(a) * r, z = t[1] + Math.sin(a) * r; if (this.at(x, z) > .8 && this.at(x + .6, z) > .8 && this.at(x - .6, z) > .8 && this.at(x, z + .6) > .8 && this.at(x, z - .6) > .8 && !D.places.some(p => Math.hypot(x - p.at[0], z - p.at[1]) < 7)) add(B[Math.floor(R() * (R() < .3 ? 5 : 4))], x, z, .75 + .7 * R()); }
     [...this.site.street.beds, ...this.site.planters, ...this.site.street.hedge.map(h => [h[0], h[1], 0, .78])].forEach((b, i) => { if (!this.q.low || i % 5 < 3 || b[4]) add(['laurel', 'violet', 'shrub'][b[2]], b[0], b[1], b[3] * (this.q.low ? 1.15 : 1)); });
-    await Promise.all(Object.entries(this.sp).map(([k, s]) => this.species(k, s, onBytes))); this.grass(); this.refill(0, 0, 0, true);
+    await Promise.all(Object.entries(this.sp).map(([k, s]) => this.species(k, s, onBytes))); await this.site.calm?.(); this.grass(); await this.site.calm?.(); this.refill(0, 0, 0, true);
   }
   // where grass may grow: the ground map minus everything built, 1 px = .5 m
   mask() {
