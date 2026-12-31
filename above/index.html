@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-packed="1">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>View from above</title>
+<meta name="description" content="Look at the whole place from above, fly to any spot, see it built or as open land, find a home and open its floor.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="above/above.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view from above. Drag to turn, pinch or scroll to zoom, tap a building to choose it."></canvas>
+<canvas id="was" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="ui" hidden>
+  <header id="top"><b id="name"></b><span id="sub"></span></header>
+  <nav id="menu" aria-label="View">
+    <button id="mPlaces"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.4 7-11.5A7 7 0 0 0 5 9.5C5 14.6 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Places</span></button>
+    <button id="mBuilt" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11zM10 21v-6h4v6"/></svg><span>See it built</span></button>
+    <button id="mStat" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Live status</span></button>
+    <button id="mTime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span>Evening</span></button>
+    <button id="mInfo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.5"/></svg><span>Details</span></button>
+  </nav>
+  <div id="zoom"><button id="zFull">Full site</button><button id="zIn" aria-label="Closer">+</button><button id="zOut" aria-label="Further away">−</button></div>
+  <nav id="modes" aria-label="Ways to look around"><button id="bTour">Tour</button><button id="bWalk">Walk</button><button id="bAbove" aria-pressed="true">From above</button><button id="bFind">Find a home</button></nav>
+  <aside id="panel" hidden><header><h2></h2><button id="px" aria-label="Close">×</button></header><div id="pb"></div></aside>
+  <section id="card" hidden><button id="cx" aria-label="Close">×</button><h3></h3><p></p><div class="acts"></div></section>
+  <div id="cap" role="status" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <canvas id="map" width="320" height="320" hidden></canvas>
+  <div id="pad" hidden><button data-k="f" aria-label="Forward">▲</button><button data-k="l" aria-label="Turn left">◀</button><button data-k="b" aria-label="Back">▼</button><button data-k="r" aria-label="Turn right">▶</button></div>
+  <button id="stopT" hidden>Stop the tour</button>
+</div>
+<section id="start"><div><h1 id="h"></h1><p id="hs"></p><div id="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="stat" role="status">Loading</p><p class="fine" id="note"></p></div></section>
+<script type="module" src="above/above.js"></script>
+</body>
+</html>
