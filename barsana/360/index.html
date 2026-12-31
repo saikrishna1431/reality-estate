@@ -94,7 +94,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   /* one home at a time: its plan, its room list, its first picture */
   const enter = (h, stop) => { T = h; by = Object.fromEntries(T.stops.map(s => [s.id, s])); cur = null; $('mini').innerHTML = plan(false); $('plan').innerHTML = plan(true); cones = [...document.querySelectorAll('.cone')]; $('title').textContent = T.n; $('kind').textContent = T.t;
     $('list').replaceChildren(...T.stops.map(s => { const b = document.createElement('button'); b.textContent = s.n; b.dataset.id = s.id; b.onclick = () => { sheet(false); go(s.id, s.a); }; return b; }));
-    document.querySelectorAll('#homes button,#clubs button').forEach(b => b.setAttribute('aria-current', b.dataset.id === T.id)); const s = by[stop] ?? by[T.first]; go(s.id, s.a); return s; };
+    document.querySelectorAll('#homes button,#clubs button').forEach(b => { const on = b.dataset.id === T.id; b.setAttribute('aria-current', on); if (on) requestAnimationFrame(() => { b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40; }); }); const s = by[stop] ?? by[T.first]; go(s.id, s.a); return s; };
   if (TOURS.length > 1) for (const h of TOURS) $(h.shared ? 'clubs' : 'homes').append((() => { const b = document.createElement('button'); b.textContent = h.s; b.dataset.id = h.id; b.onclick = () => { if (h !== T) { sheet(false); enter(h); say(h.n + ', ' + h.t); } }; return b; })());
   const sheet = on => { $('sheet').classList.toggle('on', on); (on ? $('x') : c).focus({ preventScroll: true }); }; $('open').onclick = $('mini').onclick = () => sheet(true); $('x').onclick = () => sheet(false);
   /* drawing: only when something changed */
