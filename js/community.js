@@ -51,7 +51,7 @@ export class Community {
   // the eye opens up in the shade: 0 in full sun, 1 when everything just ahead is shaded
   // the porch lights that matter are those of the nearest entrance
   porch(p) { if (!(this.night.value > 0) || !this.W) return; this.doorsAt ??= [...this.W.T.towers.map(t => [t.entry.p[0], t.entry.p[1], 5.2]), ...this.W.T.clubs.flatMap(c => c.entries.map(e => [e.p[0], e.p[1], 4 + e.w / 3]))]; let b = 1e9; for (const e of this.doorsAt) { const d = Math.hypot(p.x - e[0], p.z - e[1]); if (d < b) { b = d; this.uE.value.set(...e); } } }
-  adapt(cam, dt) { if (this.night.value > .1 || !this.W) return 0; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; let n = 0; for (const r of [2, 9, 18, 30]) n += this.shade(cam.position.x - e[8] / l * r, cam.position.z - e[10] / l * r) ? .25 : 0; const far = !this.ad || Math.hypot(cam.position.x - this.ad.x, cam.position.z - this.ad.z) > 20; this.ad = { x: cam.position.x, z: cam.position.z, v: far ? n : this.ad.v + (n - this.ad.v) * (1 - Math.exp(-dt * 1.6)) }; return this.ad.v; }
+  adapt(cam, dt) { if (!this.W) return 0; const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; let n = 0; if (this.night.value > .1) { let b = 1e9; for (const p of this.D.lamps) for (const r of [2, 9]) b = Math.min(b, Math.hypot(cam.position.x - e[8] / l * r - p[0], cam.position.z - e[10] / l * r - p[1])); n = .35 * Math.min(1, Math.max(0, (b - 5) / 11)); } else for (const r of [2, 9, 18, 30]) n += this.shade(cam.position.x - e[8] / l * r, cam.position.z - e[10] / l * r) ? .25 : 0; const far = !this.ad || Math.hypot(cam.position.x - this.ad.x, cam.position.z - this.ad.z) > 20; this.ad = { x: cam.position.x, z: cam.position.z, v: far ? n : this.ad.v + (n - this.ad.v) * (1 - Math.exp(-dt * 1.6)) }; return this.ad.v; }
   block(x, z) { const i = Math.floor((x + this.D.origin[0]) * 2), j = Math.floor((z + this.D.origin[1]) * 2); if (i >= 0 && j >= 0 && i < this.bw && j < this.bh) this.bl[j * this.bw + i] = 1; }
   free(x, z, r = .35) { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (this.solid(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; } return !this.solid(x, z); }
 
@@ -72,10 +72,10 @@ gl_FragColor=vec4(c,1.);}
   ground() {
     const T = this.tex, D = this.D, L = landChunk(D), sp = T.raw(this.q.low ? 'tex/splat_s.png' : 'tex/splat.png'); sp.wrapS = sp.wrapT = THREE.ClampToEdgeWrapping; sp.colorSpace = THREE.NoColorSpace; sp.anisotropy = 4;
     const m = new THREE.MeshStandardMaterial({ roughness: .95 }), I = T.info, inv = n => new THREE.Vector3(...I[n]);
-    const U = { sp: { value: sp }, tG: { value: T.get('grass', true, 1) }, tA: { value: T.get('tarmac', true, 1) }, tP: { value: T.get('pavers', true, 1) }, tE: { value: T.get('earth', true, 1) }, tN: { value: T.get('noise', false, 1) }, o: { value: new THREE.Vector2(...D.origin) }, sz: { value: new THREE.Vector2(...D.size) }, mP: { value: inv('pavers') }, pz: { value: new THREE.Vector4(303.3, 36, 58, 45) } };
+    const U = { uN: this.night, sp: { value: sp }, tG: { value: T.get('grass', true, 1) }, tA: { value: T.get('tarmac', true, 1) }, tP: { value: T.get('pavers', true, 1) }, tE: { value: T.get('earth', true, 1) }, tN: { value: T.get('noise', false, 1) }, o: { value: new THREE.Vector2(...D.origin) }, sz: { value: new THREE.Vector2(...D.size) }, mP: { value: inv('pavers') }, pz: { value: new THREE.Vector4(303.3, 36, 58, 45) } };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;uniform float uN;uniform sampler2D sp,tG,tA,tP,tE,tN;uniform vec2 o,sz;uniform vec3 mP;uniform vec4 pz;float gR;' + L.head).replace('#include <map_fragment>', `
 vec2 su=(vG+o)/sz;su.y=1.-su.y;vec3 k=smoothstep(.3,.7,texture2D(sp,su).rgb);k.b=texture2D(sp,su).b;float n1=texture2D(tN,vG/170.).r,n2=texture2D(tN,vG/23.).g;
 vec3 g=mix(texture2D(tG,vG/2.3).rgb,texture2D(tG,vG.yx/7.1).rgb,.45)*(.62+.8*mix(n1,n2,.4));g=mix(g,g*vec3(1.35,1.12,.7),smoothstep(.5,.8,n1)*.7);
 {float n3=texture2D(tN,vG/6.3).b,n4=texture2D(tN,vG.yx/1.7).r;g*=(.75+.52*n3)*(.7+.62*n4);g*=mix(vec3(.88,1.,.86),vec3(1.12,1.02,.94),n3);} /* clumps and thin spots, so lawns do not look painted from further away */
@@ -83,7 +83,7 @@ ${L.main}
 vec3 e=mix(texture2D(tE,vG/3.).rgb*2.2+vec3(.06,.045,.025),vec3(.24,.20,.13),.35)*(.7+.6*n2);
 vec3 a=texture2D(tA,vG/3.).rgb*(1.5+.7*n2);vec3 p=texture2D(tP,vG/1.9).rgb/mP*vec3(.40,.34,.27)*(.85+.3*n1);
 {vec2 q=vG-pz.xy,h=pz.zw;if(k.g>.4&&all(lessThan(abs(q),h))){vec2 w=fwidth(vG)+.004,d=abs(fract(q/vec2(7.41,7.41)+.5)-.5)*7.41;float bn=max(smoothstep(.24+w.x,.24,d.x),smoothstep(.24+w.y,.24,d.y));p=mix(p,texture2D(tP,vG/.9).rgb/mP*vec3(.115,.105,.098),bn*.9);}}
-vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a=mix(a,vec3(.62,.60,.54),hm.x*.8);a=mix(a,g*.8,hm.y);}c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
+vec3 c=mix(g,e,k.b);c=mix(c,lc,lw);if(off>0.)k.r=lr;if(k.r>.2){vec2 hm=hwm(vG);a=mix(a,vec3(.62,.60,.54),hm.x*.8);a=mix(a,g*.8,hm.y);}c=mix(c,p,k.g);c=mix(c,a,k.r);float t=1.-min(1.,k.r+k.g);diffuseColor.rgb=c;gR=mix(.8,.97,t);`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=c*uN*t*vec3(.034,.048,.038);' /* low garden lights: lawns stay green at night */).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
     };
     const g = new THREE.PlaneGeometry(7000, 7000, 24, 24).rotateX(-Math.PI / 2), me = this.groundMesh = new THREE.Mesh(g, m); me.receiveShadow = true; this.scene.add(me);
   }
@@ -111,7 +111,7 @@ gB=0.;gR=.9;float fw=length(vec2(dFdx(vQ.y),dFdy(vQ.y))),fu=length(vec2(dFdx(vQ.
 if(foot){cl=uB.y>1.5?ledge(vQ,fw):slab(vQ,max(fw,fu));diffuseColor.rgb=(uB.y>1.5?vec3(.40,.35,.29):vec3(.50,.44,.36))*cl.rgb;gB=cl.a;gR=uB.y>1.5?.85:.5;if(vP.y>uB.x-.12)diffuseColor.rgb*=.8;}
 else if(kd>.14&&kd<.18){cl=board(vQ,fu);diffuseColor.rgb*=cl.rgb;gB=cl.a;gR=.55;}
 else if(kd>.2&&kd<.24){cl=ledge(vQ,fw);diffuseColor.rgb*=cl.rgb;gB=cl.a;gR=.85;}
-else if(kd<.1){vec3 t=texture2D(tS,vQ/2.2).rgb/mS;float n=texture2D(tN,vec2(vP.x+vP.z,vP.y)/11.).r;diffuseColor.rgb*=mix(vec3(1.),t,.55)*(.86+.26*n);}
+else if(kd<.1){vec3 t=texture2D(tS,vQ/2.2).rgb/mS;float n=texture2D(tN,vec2(vP.x+vP.z,vP.y)/11.).r;diffuseColor.rgb*=mix(vec3(1.),t,.55)*(.84+.26*n);if(vNy<.5){float r=texture2D(tN,vec2((vP.x+vP.z)/3.1,vP.y/38.)).g,q=clamp((vP.y-.05+r*.5-.25)/1.1,0.,1.);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.84,.80),smoothstep(.46,.78,r))*mix(vec3(.72,.68,.61),vec3(1.),smoothstep(0.,1.,q));}}
 else if(kd>.55&&kd<.75){gK=1.;float id=floor(vU.x+.5),u=vU.y;gH=h1(floor(vI)+id);float w=.10+.34*fract(gH*7.);gC=step(u,w)+step(1.-w*.8,u);gC=min(gC,1.)*(.72+.28*sin(u*150.)*(1.-smoothstep(.006,.02,fwidth(vU.y))));float bl=step(1.-.35*step(.6,fract(gH*13.)),vQ.y);diffuseColor.rgb=mix(vec3(.30,.36,.38),vec3(.62,.57,.49),max(gC*.55,bl*.5));}
 else if(kd>.8&&kd<.9){float f=vQ.x/.13,w=fwidth(f);if(vQ.y<.93&&vQ.y>.05){if(w>.45)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.43,.43),.62);else if(fract(f)>.2)discard;}}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gK>.5?.05:kd>.95?.1:(kd>.25&&kd<.95?.42:gR);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
